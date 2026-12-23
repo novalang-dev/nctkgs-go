@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>NCTKGS GO</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    :root {
+      --glass-grad: linear-gradient(135deg, rgba(101, 214, 216, 0.88) 0%, rgba(17, 108, 203, 0.92) 100%);
+      --glass-opacity: 0.94;
+      --focus-bg: rgba(255, 255, 255, 0.28);
+      --focus-border: rgba(255, 255, 255, 0.95);
+      --text: #ffffff;
+      --muted: rgba(255, 255, 255, 0.85);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body, html {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #000; color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    #player-container { position: fixed; inset: 0; background: #000; }
+    video { width: 100%; height: 100%; object-fit: cover; }
+
+    #radio-bg {
+      position: fixed; inset: 0;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #0e4f96 0%, #061830 70%);
+      z-index: 5;
+    }
+    #radio-bg.active { display: flex; }
+    .radio-disc {
+      width: 150px; height: 150px; border-radius: 50%;
+      background: var(--glass-grad);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 56px; box-shadow: 0 0 40px rgba(56, 228, 230, 0.45);
+      animation: pulse 2.2s infinite ease-in-out;
+    }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+    .glass-panel {
+      background: var(--glass-grad);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 22px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.45);
+      opacity: var(--glass-opacity);
+    }
+
+    #clock-box {
+      position: fixed; right: 28px; bottom: 26px;
+      padding: 12px 26px; font-size: 28px; font-weight: 700;
+      letter-spacing: 1px; z-index: 40;
+      transition: opacity 0.25s ease;
+    }
+    #clock-box.hidden { opacity: 0; pointer-events: none; }
+
+    #num-jump {
+      position: fixed; top: 30px; right: 32px;
+      padding: 12px 24px; font-size: 36px; font-weight: 800;
+      display: none; z-index: 80;
+    }
+
+    #volume-bar {
+      position: fixed; top: 50%; right: 30px; transform: translateY(-50%);
+      width: 68px; padding: 18px 12px;
+      display: none; flex-direction: column; align-items: center; gap: 12px;
+      z-index: 85;
+    }
+    .vol-track {
+      width: 12px; height: 180px; border-radius: 99px;
+      background: rgba(255,255,255,0.25); overflow: hidden;
+      display: flex; align-items: flex-end;
+    }
+    .vol-fill { width: 100%; background: #fff; border-radius: 99px; transition: height 0.12s ease; }
+
+    /* Sol Alt Modern Infobar */
+    #infobar {
+      position: fixed; left: 28px; bottom: 26px; width: min(680px, 70vw);
+      padding: 18px 22px 12px; z-index: 30;
+      transform: translateY(120%); opacity: 0;
+      transition: all 0.25s ease;
+    }
+    #infobar.visible { transform: translateY(0); opacity: var(--glass-opacity); }
+    .info-main { display: flex; gap: 20px; align-items: center; }
+    .info-left {
+      width: 145px; text-align: center;
+      border-right: 1px solid rgba(255,255,255,0.35); padding-right: 16px;
+    }
+    .info-left .ch-name-top { font-size: 16px; font-weight: 700; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .info-left img { max-width: 96px; max-height: 54px; object-fit: contain; margin: 4px auto; display: block; }
+    .info-left .ch-no { font-size: 32px; font-weight: 800; line-height: 1.05; margin-top: 4px; }
+    .badges { display: flex; justify-content: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border: 1px solid rgba(255,255,255,0.7); border-radius: 6px; }
+    .info-right { flex: 1; min-width: 0; }
+    .prog-title { font-size: 18px; font-weight: 700; display: flex; justify-content: space-between; gap: 10px; }
+    .prog-title span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .prog-time { font-size: 14px; color: var(--muted); white-space: nowrap; }
+    .prog-bar { height: 6px; background: rgba(255,255,255,0.3); border-radius: 99px; margin: 10px 0 6px; overflow: hidden; }
+    .prog-bar > div { height: 100%; width: 0%; background: #fff; border-radius: 99px; transition: width 0.3s; }
+    .prog-meta { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
+    .prog-next { font-size: 14px; margin-top: 8px; opacity: 0.94; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .prog-desc { font-size: 12px; color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+    .key-hints {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+      border-top: 1px solid rgba(255,255,255,0.28);
+      margin-top: 12px; padding-top: 8px; font-size: 13px; font-weight: 600;
+    }
+    .key-hints span { display: inline-flex; align-items: center; gap: 6px; }
+    .key-pill { background: rgba(255,255,255,0.22); padding: 2px 7px; border-radius: 6px; font-size: 12px; font-weight: 800; }
+
+    /* Kanal Listesi Paneli */
+    #channel-drawer {
+      position: fixed; left: 28px; top: 26px; bottom: 26px; width: min(440px, 46vw);
+      padding: 20px; z-index: 50; display: none; flex-direction: column;
+    }
+    #channel-drawer.open { display: flex; }
+    .drawer-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.3);
+    }
+    .drawer-header h2 { font-size: 21px; }
+    .cat-tag { background: rgba(255,255,255,0.24); padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .scroll-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+    .scroll-list::-webkit-scrollbar { width: 5px; }
+    .scroll-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.45); border-radius: 99px; }
+    .list-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 10px 14px; border-radius: 12px; cursor: pointer;
+      border: 1px solid transparent; transition: 0.12s ease;
+    }
+    .list-item.focused { background: var(--focus-bg); border-color: var(--focus-border); }
+    .list-item .num { width: 42px; font-size: 20px; font-weight: 800; text-align: center; }
+    .list-item img { width: 38px; height: 28px; object-fit: contain; }
+    .list-item .name { flex: 1; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Sağ Köşe Hızlı Ayarlar */
+    #quick-settings {
+      position: fixed; right: 28px; top: 26px; width: min(340px, 86vw); max-height: 75vh;
+      padding: 18px 20px; z-index: 65; display: none; flex-direction: column; gap: 10px;
+    }
+    #quick-settings.open { display: flex; }
+    .qs-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.14); border: 1px solid transparent; cursor: pointer;
+    }
+    .qs-row.focused { background: var(--focus-bg); border-color: var(--focus-border); }
+    .qs-row .qs-label { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 9px; }
+    .qs-row .qs-val { font-size: 13px; font-weight: 800; background: rgba(255,255,255,0.22); padding: 4px 10px; border-radius: 99px; }
+
+    /* Kategori & Alt Seçenek Seçici (Picker) Modalları */
+    .center-modal {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(460px, 86vw); max-height: 75vh;
+      padding: 22px; z-index: 75; display: none; flex-direction: column;
+    }
+    .center-modal.open { display: flex; }
+    .picker-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-radius: 12px; cursor: pointer;
+      border: 1px solid transparent; font-size: 16px; font-weight: 600;
+    }
+    .picker-item.focused { background: var(--focus-bg); border-color: var(--focus-border); }
+
+    /* Tam Genişlikli Modallar (EPG / Ayarlar) */
+    .overlay-modal {
+      position: fixed; inset: 26px 28px; padding: 24px 28px;
+      z-index: 60; display: none; flex-direction: column;
+    }
+    .overlay-modal.open { display: flex; }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.3);
+    }
+    .modal-header h1 { font-size: 28px; letter-spacing: 0.5px; }
+    .modal-datetime { font-size: 18px; font-weight: 700; }
+
+    .settings-layout { flex: 1; display: flex; gap: 22px; min-height: 0; }
+    .settings-cats {
+      width: 260px; display: flex; flex-direction: column; gap: 8px;
+      border-right: 1px solid rgba(255,255,255,0.28); padding-right: 16px; overflow-y: auto;
+    }
+    .settings-cat-item {
+      padding: 13px 16px; border-radius: 14px; font-size: 16px; font-weight: 700;
+      display: flex; align-items: center; gap: 12px; cursor: pointer; border: 1px solid transparent;
+    }
+    .settings-cat-item.active { background: rgba(255,255,255,0.2); }
+    .settings-cat-item.focused { background: var(--focus-bg); border-color: var(--focus-border); }
+
+    .settings-opts { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 4px; }
+    .opt-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 14px; padding: 16px 20px; cursor: pointer;
+    }
+    .opt-row.focused { background: var(--focus-bg); border-color: var(--focus-border); }
+    .opt-row .opt-title { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .opt-row .opt-desc { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .opt-val {
+      font-size: 14px; font-weight: 800; padding: 6px 14px;
+      background: rgba(255,255,255,0.22); border-radius: 99px; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .soon-badge { font-size: 11px; background: rgba(255,255,255,0.28); padding: 2px 8px; border-radius: 99px; }
+
+    #toast {
+      position: fixed; top: 30px; left: 50%; transform: translateX(-50%);
+      padding: 10px 22px; font-size: 15px; font-weight: 700;
+      display: none; z-index: 100;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="player-container"><video id="video" autoplay playsinline></video></div>
+
+  <div id="radio-bg">
+    <div class="radio-disc"><i class="fa-solid fa-radio"></i></div>
+    <h1 id="radio-title" style="margin-top:20px;font-size:30px;">Radyo Yayını</h1>
+    <p style="margin-top:8px;opacity:0.8;">TV moduna dönmek için OK ×2 (PC: R)</p>
+  </div>
+
+  <div id="toast" class="glass-panel"></div>
+  <div id="num-jump" class="glass-panel"></div>
+  <div id="volume-bar" class="glass-panel">
+    <i id="vol-icon" class="fa-solid fa-volume-high" style="font-size:22px;"></i>
+    <div class="vol-track"><div id="vol-fill" class="vol-fill" style="height:100%;"></div></div>
+    <div id="vol-text" style="font-weight:800;font-size:15px;">100</div>
+  </div>
+
+  <div id="clock-box" class="glass-panel">14:00:00</div>
+
+  <!-- Infobar -->
+  <div id="infobar" class="glass-panel">
+    <div class="info-main">
+      <div class="info-left">
+        <div id="ib-name-top" class="ch-name-top">NCTKGS GO</div>
+        <img id="ib-logo" src="" alt="" onerror="this.style.visibility='hidden'" />
+        <div id="ib-no" class="ch-no">01</div>
+        <div class="badges">
+          <span id="ib-res" class="badge">HD</span>
+          <span id="ib-cat" class="badge">TV</span>
+        </div>
+      </div>
+      <div class="info-right">
+        <div class="prog-title">
+          <span id="ib-prog">Canlı Yayın</span>
+          <span id="ib-time" class="prog-time">--:-- - --:--</span>
+        </div>
+        <div class="prog-bar"><div id="ib-progress"></div></div>
+        <div class="prog-meta">
+          <span id="ib-group">NCTKGS GO</span>
+          <span id="ib-remain">Canlı</span>
+        </div>
+        <div id="ib-next" class="prog-next">Sonraki: Yayın akışı yükleniyor...</div>
+        <div id="ib-desc" class="prog-desc">Hızlı ayarlar için ≡ (PC: Q) tuşuna basın.</div>
+      </div>
+    </div>
+    <div class="key-hints">
+      <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Aşağı/Yukarı</span>
+      <span><span class="key-pill">OK</span> Liste</span>
+      <span><span class="key-pill">OK ×2 / R</span> Radyo</span>
+      <span><span class="key-pill"><i class="fa-solid fa-bars"></i> / Q</span> Hızlı Ayar</span>
+      <span><span class="key-pill">I</span> Bilgi</span>
+      <span><span class="key-pill">M</span> Ayarlar</span>
+    </div>
+  </div>
+
+  <!-- Sağ Köşe Hızlı Ayarlar -->
+  <div id="quick-settings" class="glass-panel">
+    <div class="drawer-header" style="margin-bottom:6px;padding-bottom:8px;">
+      <h2 style="font-size:19px;"><i class="fa-solid fa-sliders"></i> Hızlı Ayarlar</h2>
+      <span style="font-size:12px;opacity:0.85;">OK: Seç · Geri</span>
+    </div>
+    <div id="qs-list" class="scroll-list"></div>
+  </div>
+
+  <!-- Kanal Listesi -->
+  <div id="channel-drawer" class="glass-panel">
+    <div class="drawer-header">
+      <h2><i class="fa-solid fa-tv"></i> NCTKGS GO</h2>
+      <span id="active-cat-label" class="cat-tag" onclick="openCategoryModal()">Tümü</span>
+    </div>
+    <div id="channel-list" class="scroll-list"></div>
+    <div class="key-hints">
+      <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Seç</span>
+      <span><span class="key-pill">OK</span> Aç</span>
+      <span><span class="key-pill"><i class="fa-solid fa-bars"></i> / K</span> Kategori Seç</span>
+    </div>
+  </div>
+
+  <!-- Kategori Seçici -->
+  <div id="category-modal" class="center-modal glass-panel">
+    <div class="drawer-header">
+      <h2><i class="fa-solid fa-layer-group"></i> Kategori Seç</h2>
+      <span style="font-size:13px;opacity:0.8;">OK: Seç · Geri</span>
+    </div>
+    <div id="category-list" class="scroll-list"></div>
+  </div>
+
+  <!-- Seçenek Seçici (Picker Modal) -->
+  <div id="picker-modal" class="center-modal glass-panel">
+    <div class="drawer-header">
+      <h2 id="picker-title"><i class="fa-solid fa-list-check"></i> Seçim Yapın</h2>
+      <span style="font-size:13px;opacity:0.8;">OK: Onayla · Geri</span>
+    </div>
+    <div id="picker-list" class="scroll-list"></div>
+  </div>
+
+  <!-- EPG Listesi -->
+  <div id="epg-modal" class="overlay-modal glass-panel">
+    <div class="modal-header">
+      <h1><i class="fa-solid fa-calendar-days"></i> EPG LİSTESİ</h1>
+      <div id="epg-datetime" class="modal-datetime"></div>
+    </div>
+    <div id="epg-list" class="scroll-list"></div>
+    <div class="key-hints">
+      <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Gezin</span>
+      <span><span class="key-pill">OK</span> Kanalı Aç</span>
+      <span><span class="key-pill">Geri</span> Kapat</span>
+    </div>
+  </div>
+
+  <!-- Kategorili Ayarlar -->
+  <div id="settings-modal" class="overlay-modal glass-panel">
+    <div class="modal-header">
+      <h1><i class="fa-solid fa-gear"></i> AYARLAR</h1>
+      <div id="settings-datetime" class="modal-datetime"></div>
+    </div>
+    <div class="settings-layout">
+      <div id="settings-cats" class="settings-cats"></div>
+      <div id="settings-opts" class="settings-opts"></div>
+    </div>
+    <div class="key-hints">
+      <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Gezin</span>
+      <span><span class="key-pill">◀ / ▶</span> Kategori / Seçenek</span>
+      <span><span class="key-pill">OK</span> Seçenekleri Aç</span>
+      <span><span class="key-pill">Geri</span> Kapat</span>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_M3U_URL = 'https://raw.githubusercontent.com/novalang-dev/NCTKGS/refs/heads/main/nctkgs_list.m3u8';
+    const DEFAULT_EPG_URLS = [
+      'https://www.open-epg.com/files/turkey.xml.gz',
+      'https://iptv-epg.org/files/epg-tr.xml.gz'
+    ];
+
+    const prefs = JSON.parse(localStorage.getItem('nctkgs_prefs') || '{}');
+    const settings = Object.assign({
+      m3uUrl: DEFAULT_M3U_URL,
+      epgUrl: DEFAULT_EPG_URLS[0],
+      startMode: 'last',
+      lastChNo: 1,
+      infobarTimeout: 5,
+      aspect: 'cover',
+      opacity: 0.94,
+      sortMode: 'chno',
+      autoUpdate: true,
+      sleepMinutes: 0,
+      lang: 'TR',
+      keys: { menuCode: 'ContextMenu', menuKeyCode: 82 }
+    }, prefs);
+    const savePrefs = () => localStorage.setItem('nctkgs_prefs', JSON.stringify(settings));
+
+    // Durum
+    let allChannels = [], filteredChannels = [], categories = ['Tümü'], activeCategory = 'Tümü';
+    let epgUrlsFromM3U = [...DEFAULT_EPG_URLS];
+    let epgData = {}, epgByName = {};
+    let currentChannel = null, prevChannel = null, isRadioMode = false, hls = null;
+    let activeView = 'tv'; // 'tv' | 'list' | 'cat' | 'epg' | 'settings' | 'quick' | 'picker'
+    let listFocusIdx = 0, catFocusIdx = 0, epgFocusIdx = 0, qsFocusIdx = 0;
+    let settingsPane = 'cats', settingsCatIdx = 0, settingsOptIdx = 0;
+    let pickerState = { returnView: 'tv', items: [], focusIdx: 0, onSelect: null };
+    let infobarTimer = null, volTimer = null, numBuffer = '', numTimer = null;
+    let okLongTimer = null, okLastClick = 0, okClickTimer = null, menuLongTimer = null, lastBackPress = 0;
+
+    const video = document.getElementById('video');
+    const infobar = document.getElementById('infobar');
+    const clockBox = document.getElementById('clock-box');
+    const chDrawer = document.getElementById('channel-drawer');
+    const catModal = document.getElementById('category-modal');
+    const pickerModal = document.getElementById('picker-modal');
+    const epgModal = document.getElementById('epg-modal');
+    const settingsModal = document.getElementById('settings-modal');
+    const qsModal = document.getElementById('quick-settings');
+
+    // Saat & Tarih
+    function updateClock() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('tr-TR', { hour12: false });
+      const dateStr = now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'short' });
+      clockBox.textContent = timeStr;
+      document.getElementById('epg-datetime').textContent = `${dateStr}  ${timeStr}`;
+      document.getElementById('settings-datetime').textContent = `${dateStr}  ${timeStr}`;
+    }
+    setInterval(updateClock, 1000); updateClock();
+
+    function showToast(msg, ms = 2400) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.style.display = 'block';
+      clearTimeout(t._t); t._t = setTimeout(() => { t.style.display = 'none'; }, ms);
+    }
+
+    // Seçim Kutusu (Picker)
+    function openPicker(title, items, currentValue, onSelect) {
+      pickerState.returnView = activeView;
+      pickerState.items = items;
+      pickerState.onSelect = onSelect;
+      pickerState.focusIdx = Math.max(0, items.findIndex(it => it.value === currentValue));
+      activeView = 'picker';
+      document.getElementById('picker-title').innerHTML = `<i class="fa-solid fa-list-check"></i> ${title}`;
+      pickerModal.classList.add('open');
+      renderPicker();
+    }
+
+    function renderPicker() {
+      const box = document.getElementById('picker-list');
+      box.innerHTML = '';
+      pickerState.items.forEach((it, i) => {
+        const el = document.createElement('div');
+        el.className = 'picker-item' + (i === pickerState.focusIdx ? ' focused' : '');
+        el.innerHTML = `<span>${it.label}</span>${it.active ? '<i class="fa-solid fa-check"></i>' : ''}`;
+        el.onclick = () => selectPickerIndex(i);
+        box.appendChild(el);
+      });
+      box.querySelector('.focused')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    function selectPickerIndex(i) {
+      const item = pickerState.items[i];
+      closePicker();
+      if (item && pickerState.onSelect) pickerState.onSelect(item.value);
+    }
+
+    function closePicker() {
+      pickerModal.classList.remove('open');
+      activeView = pickerState.returnView || 'tv';
+      if (activeView === 'quick') renderQuickSettings();
+      if (activeView === 'settings') renderSettings();
+    }
+
+    // M3U Ayrıştırma (x-tvg-url & url-tvg dahil)
+    function parseM3U(text) {
+      const lines = text.split(/\r?\n/), list = [];
+      const foundEpg = new Set();
+      let cur = null;
+
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) continue;
+
+        if (line.startsWith('#EXTM3U')) {
+          const m1 = line.match(/x-tvg-url="([^"]+)"/i);
+          const m2 = line.match(/url-tvg="([^"]+)"/i);
+          if (m1) m1[1].split(',').forEach(u => u.trim() && foundEpg.add(u.trim()));
+          if (m2) m2[1].split(',').forEach(u => u.trim() && foundEpg.add(u.trim()));
+          continue;
+        }
+
+        if (line.startsWith('#EXTINF')) {
+          const chno = (line.match(/tvg-chno="([^"]*)"/i) || [])[1];
+          const logo = (line.match(/tvg-logo="([^"]*)"/i) || [])[1] || '';
+          const group = (line.match(/group-title="([^"]*)"/i) || [])[1] || 'Genel';
+          const tvgId = (line.match(/tvg-id="([^"]*)"/i) || [])[1] || '';
+          const isRadio = /radio="true"/i.test(line) || group.toLowerCase().includes('radyo');
+          const name = line.split(',').slice(1).join(',').trim() || 'Kanal';
+          cur = { chno: chno ? parseInt(chno, 10) : list.length + 1, name, logo, group, tvgId, isRadio, url: '' };
+        } else if (!line.startsWith('#') && cur) {
+          cur.url = line; list.push(cur); cur = null;
+        }
+      }
+
+      if (foundEpg.size > 0) {
+        epgUrlsFromM3U = Array.from(foundEpg);
+      }
+      return list;
+    }
+
+    async function loadPlaylist() {
+      try {
+        showToast('M3U listesi yükleniyor...');
+        const res = await fetch(settings.m3uUrl);
+        if (!res.ok) throw new Error();
+        allChannels = parseM3U(await res.text());
+        sortChannels();
+        buildCategories();
+        applyCategory('Tümü');
+        let startCh = allChannels.find(c => !c.isRadio) || allChannels[0];
+        if (settings.startMode === 'last') startCh = allChannels.find(c => c.chno === settings.lastChNo) || startCh;
+        if (startCh) playChannel(startCh);
+        showToast(`${allChannels.length} kanal yüklendi`);
+        loadEPG(); // M3U içindeki EPG linkleri okunduktan sonra başlat
+      } catch {
+        Swal.fire('Hata', 'M3U listesi yüklenemedi.', 'error');
+      }
+    }
+
+    function sortChannels() {
+      if (settings.sortMode === 'name') allChannels.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+      else allChannels.sort((a, b) => a.chno - b.chno);
+    }
+
+    function buildCategories() {
+      const s = new Set(['Tümü']);
+      allChannels.filter(c => c.isRadio === isRadioMode).forEach(c => s.add(c.group));
+      categories = Array.from(s);
+    }
+
+    function applyCategory(cat) {
+      activeCategory = cat;
+      document.getElementById('active-cat-label').textContent = cat;
+      filteredChannels = allChannels.filter(c => c.isRadio === isRadioMode && (cat === 'Tümü' || c.group === cat));
+      if (!filteredChannels.length) filteredChannels = allChannels.filter(c => c.isRadio === isRadioMode);
+      listFocusIdx = 0; renderChannelList();
+    }
+
+    // DÜZELTİLMİŞ XMLTV Tarih Ayrıştırıcı (+0000 / +0300 Saat Dilimi Destekli)
+    function parseXmltvDate(s) {
+      if (!s || s.length < 14) return new Date(0);
+      const y = s.slice(0, 4), m = s.slice(4, 6), d = s.slice(6, 8);
+      const H = s.slice(8, 10), M = s.slice(10, 12), S = s.slice(12, 14);
+      const tzMatch = s.match(/([+-]\d{2})(\d{2})/);
+      const tz = tzMatch ? `${tzMatch[1]}:${tzMatch[2]}` : 'Z';
+      return new Date(`${y}-${m}-${d}T${H}:${M}:${S}${tz}`);
+    }
+
+    const normKey = str => (str || '').toLowerCase().replace(/[^a-z0-9ğüşıöç]/gi, '');
+
+    async function fetchEpgBuffer(url) {
+      const proxies = [
+        url,
+        'https://corsproxy.io/?' + encodeURIComponent(url),
+        'https://api.allorigins.win/raw?url=' + encodeURIComponent(url)
+      ];
+      for (const target of proxies) {
+        try {
+          const r = await fetch(target);
+          if (r.ok) {
+            const buf = await r.arrayBuffer();
+            if (buf.byteLength > 200) return buf;
+          }
+        } catch {}
+      }
+      return null;
+    }
+
+    async function loadEPG() {
+      const urls = Array.from(new Set([settings.epgUrl, ...epgUrlsFromM3U].filter(Boolean)));
+      epgData = {}; epgByName = {};
+      let loadedCount = 0;
+
+      for (const url of urls) {
+        try {
+          const buf = await fetchEpgBuffer(url);
+          if (!buf) continue;
+          const bytes = new Uint8Array(buf);
+          const isGz = url.toLowerCase().endsWith('.gz') || (bytes[0] === 0x1f && bytes[1] === 0x8b);
+          const xmlText = isGz ? pako.ungzip(bytes, { to: 'string' }) : new TextDecoder('utf-8').decode(bytes);
+          const xml = new DOMParser().parseFromString(xmlText, 'text/xml');
+
+          // display-name -> channel id eşleştirmesi
+          const idToName = {};
+          for (const chEl of xml.getElementsByTagName('channel')) {
+            const cid = (chEl.getAttribute('id') || '').toLowerCase();
+            const dn = chEl.getElementsByTagName('display-name')[0]?.textContent || '';
+            if (cid && dn) idToName[cid] = normKey(dn);
+          }
+
+          const progs = xml.getElementsByTagName('programme');
+          for (const p of progs) {
+            const chId = (p.getAttribute('channel') || '').toLowerCase();
+            if (!chId) continue;
+            const entry = {
+              start: parseXmltvDate(p.getAttribute('start')),
+              stop: parseXmltvDate(p.getAttribute('stop')),
+              title: p.getElementsByTagName('title')[0]?.textContent || '',
+              desc: p.getElementsByTagName('desc')[0]?.textContent || ''
+            };
+            if (!epgData[chId]) epgData[chId] = [];
+            epgData[chId].push(entry);
+            const nName = idToName[chId];
+            if (nName) {
+              if (!epgByName[nName]) epgByName[nName] = [];
+              epgByName[nName].push(entry);
+            }
+          }
+          loadedCount += progs.length;
+          if (loadedCount > 0) break; // İlk çalışan kaynaktan veri alındı
+        } catch (e) {
+          console.warn('EPG okuma hatası:', url, e);
+        }
+      }
+
+      if (loadedCount > 0) {
+        showToast(`EPG yüklendi (${loadedCount} program)`);
+        if (currentChannel) updateInfobar(currentChannel);
+        if (activeView === 'epg') renderEPGList();
+      } else {
+        showToast('EPG alınamadı (CORS / ağ engeli)', 3000);
+      }
+    }
+
+    function getChannelEPG(ch) {
+      const id = (ch.tvgId || '').toLowerCase();
+      let list = epgData[id] || epgByName[normKey(ch.name)] || epgByName[normKey(ch.name.replace(/\b(HD|FHD|4K|SD|TR)\b/gi, ''))] || [];
+      if (!list.length) return { cur: null, next: null };
+      const now = Date.now();
+      let curIdx = list.findIndex(p => now >= p.start.getTime() && now <= p.stop.getTime());
+      return { cur: curIdx >= 0 ? list[curIdx] : null, next: curIdx >= 0 ? list[curIdx + 1] : null };
+    }
+
+    const fmtHM = d => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+    function playChannel(ch) {
+      if (!ch) return;
+      if (currentChannel && currentChannel.url !== ch.url) prevChannel = currentChannel;
+      currentChannel = ch;
+      if (isRadioMode !== ch.isRadio) { isRadioMode = ch.isRadio; buildCategories(); }
+      settings.lastChNo = ch.chno; savePrefs();
+
+      document.getElementById('radio-bg').classList.toggle('active', ch.isRadio);
+      document.getElementById('radio-title').textContent = `${ch.chno} · ${ch.name}`;
+
+      if (hls) { hls.destroy(); hls = null; }
+      if (Hls.isSupported() && ch.url.includes('.m3u8')) {
+        hls = new Hls({ enableWorker: true });
+        hls.loadSource(ch.url); hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+      } else {
+        video.src = ch.url; video.play().catch(() => {});
+      }
+      updateInfobar(ch); showInfobar();
+    }
+
+    function updateInfobar(ch) {
+      document.getElementById('ib-name-top').textContent = ch.name;
+      const logo = document.getElementById('ib-logo');
+      logo.style.visibility = ch.logo ? 'visible' : 'hidden'; logo.src = ch.logo || '';
+      document.getElementById('ib-no').textContent = ch.chno;
+      document.getElementById('ib-cat').textContent = (ch.group || 'TV').toUpperCase();
+      document.getElementById('ib-res').textContent = ch.isRadio ? 'RADYO' : 'HD';
+      document.getElementById('ib-group').textContent = ch.group;
+
+      const { cur, next } = getChannelEPG(ch);
+      if (cur) {
+        const pct = Math.max(0, Math.min(100, ((Date.now() - cur.start.getTime()) / (cur.stop.getTime() - cur.start.getTime())) * 100));
+        const remMin = Math.max(0, Math.round((cur.stop.getTime() - Date.now()) / 60000));
+        document.getElementById('ib-prog').textContent = cur.title;
+        document.getElementById('ib-time').textContent = `${fmtHM(cur.start)} - ${fmtHM(cur.stop)}`;
+        document.getElementById('ib-progress').style.width = pct + '%';
+        document.getElementById('ib-remain').textContent = `${remMin} dk kaldı`;
+        document.getElementById('ib-desc').textContent = cur.desc || 'Açıklama bulunmuyor.';
+      } else {
+        document.getElementById('ib-prog').textContent = 'Canlı Yayın';
+        document.getElementById('ib-time').textContent = '--:-- - --:--';
+        document.getElementById('ib-progress').style.width = '100%';
+        document.getElementById('ib-remain').textContent = 'Canlı';
+        document.getElementById('ib-desc').textContent = 'Bu kanal için güncel EPG verisi bulunamadı.';
+      }
+      document.getElementById('ib-next').textContent = next ? `Sonraki: ${next.title} (${fmtHM(next.start)})` : 'Sonraki: Bilgi yok';
+    }
+
+    function showInfobar(persist = false) {
+      infobar.classList.add('visible'); clockBox.classList.remove('hidden');
+      clearTimeout(infobarTimer);
+      if (!persist) {
+        infobarTimer = setTimeout(() => {
+          infobar.classList.remove('visible');
+          if (activeView === 'tv') clockBox.classList.add('hidden');
+        }, settings.infobarTimeout * 1000);
+      }
+    }
+
+    function changeChannel(step) {
+      const pool = filteredChannels.length ? filteredChannels : allChannels;
+      if (!pool.length) return;
+      let idx = pool.findIndex(c => currentChannel && c.chno === currentChannel.chno);
+      playChannel(pool[(idx + step + pool.length) % pool.length]);
+    }
+
+    function closeAllViews() {
+      activeView = 'tv';
+      chDrawer.classList.remove('open');
+      catModal.classList.remove('open');
+      pickerModal.classList.remove('open');
+      epgModal.classList.remove('open');
+      settingsModal.classList.remove('open');
+      qsModal.classList.remove('open');
+      showInfobar();
+    }
+
+    // Sağ Köşe Hızlı Ayarlar (Picker ile Seçmeli)
+    function getQuickItems() {
+      const levels = hls?.levels || [];
+      const curLevelText = !hls || hls.currentLevel === -1 ? 'Otomatik' : `${levels[hls.currentLevel]?.height || '?'}p`;
+      const audioTracks = hls?.audioTracks || [];
+      const curAudioText = audioTracks.length ? (audioTracks[hls.audioTrack]?.name || `Ses ${hls.audioTrack + 1}`) : 'Varsayılan';
+      const subTracks = hls?.subtitleTracks || [];
+      const curSubText = hls && hls.subtitleTrack >= 0 ? (subTracks[hls.subtitleTrack]?.name || `Altyazı ${hls.subtitleTrack + 1}`) : 'Kapalı';
+
+      return [
+        { id: 'quality', icon: 'fa-film', label: 'Kalite', val: curLevelText },
+        { id: 'audio', icon: 'fa-language', label: 'Ses Dosyası', val: curAudioText },
+        { id: 'sub', icon: 'fa-closed-captioning', label: 'Altyazı', val: curSubText },
+        { id: 'aspect', icon: 'fa-expand', label: 'Görüntü Oranı', val: settings.aspect.toUpperCase() },
+        { id: 'reload', icon: 'fa-rotate-right', label: 'Yeniden Bağlan', val: 'Yenile' }
+      ];
+    }
+
+    function openQuickSettings() {
+      closeAllViews(); activeView = 'quick';
+      infobar.classList.remove('visible'); qsModal.classList.add('open');
+      qsFocusIdx = 0; renderQuickSettings();
+    }
+
+    function renderQuickSettings() {
+      const box = document.getElementById('qs-list');
+      const items = getQuickItems(); box.innerHTML = '';
+      items.forEach((item, i) => {
+        const el = document.createElement('div');
+        el.className = 'qs-row' + (i === qsFocusIdx ? ' focused' : '');
+        el.innerHTML = `<div class="qs-label"><i class="fa-solid ${item.icon}"></i> ${item.label}</div><div class="qs-val">${item.val} <i class="fa-solid fa-chevron-right" style="font-size:11px;"></i></div>`;
+        el.onclick = () => { qsFocusIdx = i; triggerQuickItem(item.id); };
+        box.appendChild(el);
+      });
+    }
+
+    function triggerQuickItem(id) {
+      if (id === 'quality') {
+        const levels = hls?.levels || [];
+        if (!levels.length) return showToast('Bu yayında kalite seçeneği yok');
+        const opts = [{ label: 'Otomatik', value: -1, active: hls.currentLevel === -1 }]
+          .concat(levels.map((lv, idx) => ({ label: `${lv.height || '?'}p`, value: idx, active: hls.currentLevel === idx })));
+        openPicker('Kalite Seçin', opts, hls.currentLevel, val => {
+          hls.currentLevel = val;
+          showToast(val === -1 ? 'Kalite: Otomatik' : `Kalite: ${levels[val].height}p`);
+        });
+      } else if (id === 'audio') {
+        const tracks = hls?.audioTracks || [];
+        if (!tracks.length) return showToast('Bu yayında ek ses izi yok');
+        const opts = tracks.map((tr, idx) => ({ label: tr.name || `Ses ${idx + 1}`, value: idx, active: hls.audioTrack === idx }));
+        openPicker('Ses Dosyası Seçin', opts, hls.audioTrack, val => {
+          hls.audioTrack = val; showToast(`Ses: ${tracks[val].name || val + 1}`);
+        });
+      } else if (id === 'sub') {
+        const tracks = hls?.subtitleTracks || [];
+        if (!tracks.length) return showToast('Bu yayında altyazı yok');
+        const opts = [{ label: 'Kapalı', value: -1, active: hls.subtitleTrack === -1 }]
+          .concat(tracks.map((tr, idx) => ({ label: tr.name || `Altyazı ${idx + 1}`, value: idx, active: hls.subtitleTrack === idx })));
+        openPicker('Altyazı Seçin', opts, hls.subtitleTrack, val => {
+          hls.subtitleTrack = val; showToast(val === -1 ? 'Altyazı kapatıldı' : 'Altyazı açıldı');
+        });
+      } else if (id === 'aspect') {
+        const opts = [
+          { label: 'Doldur (COVER)', value: 'cover', active: settings.aspect === 'cover' },
+          { label: 'Sığdır (CONTAIN)', value: 'contain', active: settings.aspect === 'contain' },
+          { label: 'Esnet (FILL)', value: 'fill', active: settings.aspect === 'fill' }
+        ];
+        openPicker('Görüntü Oranı', opts, settings.aspect, val => {
+          settings.aspect = val; video.style.objectFit = val; savePrefs();
+        });
+      } else if (id === 'reload') {
+        if (currentChannel) playChannel(currentChannel);
+        showToast('Yayın yenileniyor...');
+      }
+    }
+
+    function openChannelList() {
+      closeAllViews(); activeView = 'list';
+      infobar.classList.remove('visible'); chDrawer.classList.add('open'); clockBox.classList.remove('hidden');
+      listFocusIdx = Math.max(0, filteredChannels.findIndex(c => currentChannel && c.chno === currentChannel.chno));
+      renderChannelList();
+    }
+
+    function renderChannelList() {
+      const box = document.getElementById('channel-list'); box.innerHTML = '';
+      filteredChannels.forEach((ch, i) => {
+        const el = document.createElement('div');
+        el.className = 'list-item' + (i === listFocusIdx ? ' focused' : '');
+        el.innerHTML = `<div class="num">${ch.chno}</div>${ch.logo ? `<img src="${ch.logo}" onerror="this.style.display='none'">` : ''}<div class="name">${ch.name}</div>`;
+        el.onclick = () => { playChannel(ch); closeAllViews(); };
+        box.appendChild(el);
+      });
+      box.querySelector('.focused')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    function openCategoryModal() {
+      activeView = 'cat'; catModal.classList.add('open');
+      catFocusIdx = Math.max(0, categories.indexOf(activeCategory));
+      renderCategoryList();
+    }
+
+    function renderCategoryList() {
+      const box = document.getElementById('category-list'); box.innerHTML = '';
+      categories.forEach((cat, i) => {
+        const el = document.createElement('div');
+        el.className = 'list-item' + (i === catFocusIdx ? ' focused' : '');
+        el.innerHTML = `<div class="name"><i class="fa-solid fa-folder-open" style="margin-right:10px;"></i>${cat}</div>`;
+        el.onclick = () => { applyCategory(cat); catModal.classList.remove('open'); activeView = 'list'; };
+        box.appendChild(el);
+      });
+      box.querySelector('.focused')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    function openEPG() {
+      closeAllViews(); activeView = 'epg';
+      infobar.classList.remove('visible'); epgModal.classList.add('open');
+      epgFocusIdx = 0; renderEPGList();
+    }
+
+    function renderEPGList() {
+      const box = document.getElementById('epg-list'); box.innerHTML = '';
+      filteredChannels.forEach((ch, i) => {
+        const { cur } = getChannelEPG(ch);
+        const el = document.createElement('div');
+        el.className = 'list-item' + (i === epgFocusIdx ? ' focused' : '');
+        el.innerHTML = `
+          <div class="num">${ch.chno}</div>
+          <div class="name">${ch.name}</div>
+          <div style="font-size:14px;opacity:0.9;max-width:48%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${cur ? `${cur.title} (${fmtHM(cur.start)}-${fmtHM(cur.stop)})` : 'EPG verisi yok'}
+          </div>`;
+        el.onclick = () => { playChannel(ch); closeAllViews(); };
+        box.appendChild(el);
+      });
+      box.querySelector('.focused')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    // Kategorili Ayarlar
+    const settingsCategories = [
+      {
+        id: 'general', icon: 'fa-sliders', title: 'Genel Ayarlar',
+        options: [
+          { id: 'start', title: 'Açılış Kanalı', desc: 'Uygulama açılışındaki kanal', val: () => settings.startMode === 'last' ? 'Son İzlenen' : '1. Kanal' },
+          { id: 'timeout', title: 'İnfobar Süresi', desc: 'Alt bilgi kartı ekranda kalma süresi', val: () => `${settings.infobarTimeout} sn` },
+          { id: 'lang', title: 'Dil', desc: 'Arayüz dili', val: () => settings.lang },
+          { id: 'sleep', title: 'Uyku Zamanlayıcısı', desc: 'Belirtilen süre sonunda yayını durdur', val: () => settings.sleepMinutes ? `${settings.sleepMinutes} dk` : 'Kapalı' }
+        ]
+      },
+      {
+        id: 'source', icon: 'fa-link', title: 'Kaynak & M3U',
+        options: [
+          { id: 'm3u', title: 'M3U Listesi Ekle / Değiştir', desc: settings.m3uUrl, val: () => 'Düzenle' },
+          { id: 'reload_m3u', title: 'M3U Listesini Yenile', desc: 'Kanal listesini tekrar indir', val: () => 'Yenile' },
+          { id: 'epg_url', title: 'EPG Kaynağı', desc: settings.epgUrl, val: () => 'Düzenle' },
+          { id: 'reload_epg', title: 'EPG Rehberini Güncelle', desc: 'XMLTV rehberini yeniden indir', val: () => 'Güncelle' },
+          { id: 'sort', title: 'Kanal Sıralaması', desc: 'TKGS numara veya alfabetik', val: () => settings.sortMode === 'chno' ? 'TKGS' : 'A-Z' },
+          { id: 'auto_upd', title: 'Açılışta Otomatik Güncelle', desc: 'Her açılışta listeyi kontrol et', val: () => settings.autoUpdate ? 'Açık' : 'Kapalı' }
+        ]
+      },
+      {
+        id: 'av', icon: 'fa-display', title: 'Görüntü & Görünüm',
+        options: [
+          { id: 'aspect', title: 'Görüntü Oranı', desc: 'Video ekran sığdırma modu', val: () => settings.aspect.toUpperCase() },
+          { id: 'opacity', title: 'Cam Saydamlığı', desc: 'Menü ve infobar şeffaflık oranı', val: () => `%${Math.round(settings.opacity * 100)}` }
+        ]
+      },
+      {
+        id: 'remote', icon: 'fa-gamepad', title: 'Kumanda Tuşları',
+        options: [
+          { id: 'keys', title: 'Menü (≡) Tuşunu Tanımla', desc: 'Kendi kumandanızdaki tuşa basıp kaydedin', val: () => `${settings.keys.menuCode} (${settings.keys.menuKeyCode})` }
+        ]
+      },
+      {
+        id: 'pvr', icon: 'fa-record-vinyl', title: 'PVR Ayarları',
+        options: [
+          { id: 'pvr_info', title: 'Yayın Kayıt & TimeShift', desc: 'Harici depolamaya canlı yayın kaydı', soon: true, val: () => 'Çok Yakında' }
+        ]
+      },
+      {
+        id: 'system', icon: 'fa-circle-info', title: 'Sistem & Çıkış',
+        options: [
+          { id: 'reset', title: 'Önbellek & Fabrika Ayarları', desc: 'Tüm kayıtlı ayarları sıfırla', val: () => 'Sıfırla' },
+          { id: 'exit', title: 'Uygulamadan Çık', desc: 'NCTKGS GO uygulamasını kapat', val: () => 'Çıkış' }
+        ]
+      }
+    ];
+
+    function openSettings() {
+      closeAllViews(); activeView = 'settings'; settingsPane = 'cats';
+      infobar.classList.remove('visible'); settingsModal.classList.add('open');
+      renderSettings();
+    }
+
+    function renderSettings() {
+      const catBox = document.getElementById('settings-cats');
+      const optBox = document.getElementById('settings-opts');
+      catBox.innerHTML = ''; optBox.innerHTML = '';
+
+      settingsCategories.forEach((c, i) => {
+        const el = document.createElement('div');
+        el.className = 'settings-cat-item' + (i === settingsCatIdx ? ' active' : '') + (settingsPane === 'cats' && i === settingsCatIdx ? ' focused' : '');
+        el.innerHTML = `<i class="fa-solid ${c.icon}"></i> ${c.title}`;
+        el.onclick = () => { settingsCatIdx = i; settingsOptIdx = 0; settingsPane = 'opts'; renderSettings(); };
+        catBox.appendChild(el);
+      });
+
+      const curOpts = settingsCategories[settingsCatIdx].options;
+      curOpts.forEach((o, i) => {
+        const el = document.createElement('div');
+        el.className = 'opt-row' + (settingsPane === 'opts' && i === settingsOptIdx ? ' focused' : '');
+        el.innerHTML = `
+          <div>
+            <div class="opt-title">${o.title} ${o.soon ? '<span class="soon-badge">Çok Yakında</span>' : ''}</div>
+            <div class="opt-desc">${o.desc}</div>
+          </div>
+          <div class="opt-val">${o.val()} <i class="fa-solid fa-chevron-right" style="font-size:11px;"></i></div>`;
+        el.onclick = () => { settingsOptIdx = i; triggerOption(o.id); };
+        optBox.appendChild(el);
+      });
+    }
+
+    async function triggerOption(id) {
+      if (id === 'pvr_info') return showToast('PVR Ayarları çok yakında eklenecek!');
+      if (id === 'start') {
+        openPicker('Açılış Kanalı', [
+          { label: 'Son İzlenen Kanal', value: 'last', active: settings.startMode === 'last' },
+          { label: '1. Kanal', value: 'first', active: settings.startMode === 'first' }
+        ], settings.startMode, val => { settings.startMode = val; savePrefs(); });
+      } else if (id === 'timeout') {
+        openPicker('İnfobar Süresi', [
+          { label: '3 saniye', value: 3, active: settings.infobarTimeout === 3 },
+          { label: '5 saniye', value: 5, active: settings.infobarTimeout === 5 },
+          { label: '8 saniye', value: 8, active: settings.infobarTimeout === 8 }
+        ], settings.infobarTimeout, val => { settings.infobarTimeout = val; savePrefs(); });
+      } else if (id === 'lang') {
+        openPicker('Dil Seçimi', [
+          { label: 'Türkçe (TR)', value: 'TR', active: settings.lang === 'TR' },
+          { label: 'English (EN)', value: 'EN', active: settings.lang === 'EN' }
+        ], settings.lang, val => { settings.lang = val; savePrefs(); });
+      } else if (id === 'sleep') {
+        openPicker('Uyku Zamanlayıcısı', [
+          { label: 'Kapalı', value: 0, active: settings.sleepMinutes === 0 },
+          { label: '30 dakika', value: 30, active: settings.sleepMinutes === 30 },
+          { label: '60 dakika', value: 60, active: settings.sleepMinutes === 60 },
+          { label: '120 dakika', value: 120, active: settings.sleepMinutes === 120 }
+        ], settings.sleepMinutes, val => { settings.sleepMinutes = val; savePrefs(); });
+      } else if (id === 'auto_upd') {
+        openPicker('Açılışta Otomatik Güncelle', [
+          { label: 'Açık', value: true, active: settings.autoUpdate === true },
+          { label: 'Kapalı', value: false, active: settings.autoUpdate === false }
+        ], settings.autoUpdate, val => { settings.autoUpdate = val; savePrefs(); });
+      } else if (id === 'sort') {
+        openPicker('Kanal Sıralaması', [
+          { label: 'TKGS Numara Sırası', value: 'chno', active: settings.sortMode === 'chno' },
+          { label: 'Alfabetik (A-Z)', value: 'name', active: settings.sortMode === 'name' }
+        ], settings.sortMode, val => { settings.sortMode = val; sortChannels(); applyCategory(activeCategory); savePrefs(); });
+      } else if (id === 'aspect') {
+        openPicker('Görüntü Oranı', [
+          { label: 'Doldur (COVER)', value: 'cover', active: settings.aspect === 'cover' },
+          { label: 'Sığdır (CONTAIN)', value: 'contain', active: settings.aspect === 'contain' },
+          { label: 'Esnet (FILL)', value: 'fill', active: settings.aspect === 'fill' }
+        ], settings.aspect, val => { settings.aspect = val; video.style.objectFit = val; savePrefs(); });
+      } else if (id === 'opacity') {
+        openPicker('Cam Saydamlığı', [
+          { label: '%78', value: 0.78, active: settings.opacity === 0.78 },
+          { label: '%86', value: 0.86, active: settings.opacity === 0.86 },
+          { label: '%94', value: 0.94, active: settings.opacity === 0.94 },
+          { label: '%100', value: 1.0, active: settings.opacity === 1.0 }
+        ], settings.opacity, val => { settings.opacity = val; document.documentElement.style.setProperty('--glass-opacity', val); savePrefs(); });
+      } else if (id === 'reload_m3u') loadPlaylist();
+      else if (id === 'reload_epg') loadEPG();
+      else if (id === 'm3u') {
+        const { value: u } = await Swal.fire({ title: 'M3U URL', input: 'url', inputValue: settings.m3uUrl, showCancelButton: true });
+        if (u) { settings.m3uUrl = u.trim(); savePrefs(); loadPlaylist(); }
+      } else if (id === 'epg_url') {
+        const { value: u } = await Swal.fire({ title: 'EPG XML/GZ URL', input: 'url', inputValue: settings.epgUrl, showCancelButton: true });
+        if (u) { settings.epgUrl = u.trim(); savePrefs(); loadEPG(); }
+      } else if (id === 'keys') {
+        showToast('Atamak istediğiniz Menü (≡) tuşuna şimdi basın...');
+        const cap = (ev) => {
+          ev.preventDefault();
+          settings.keys.menuCode = ev.key; settings.keys.menuKeyCode = ev.keyCode;
+          savePrefs(); renderSettings(); showToast(`Kaydedildi: ${ev.key} (${ev.keyCode})`);
+          window.removeEventListener('keydown', cap, true);
+        };
+        window.addEventListener('keydown', cap, true);
+      } else if (id === 'reset') {
+        localStorage.removeItem('nctkgs_prefs'); location.reload();
+      } else if (id === 'exit') {
+        attemptExit();
+      }
+    }
+
+    function attemptExit() {
+      Swal.fire({
+        title: 'NCTKGS GO', text: 'Uygulamadan çıkmak istiyor musunuz?',
+        showCancelButton: true, confirmButtonText: 'Çıkış', cancelButtonText: 'Vazgeç'
+      }).then(res => {
+        if (!res.isConfirmed) return;
+        if (window.navigator?.app?.exitApp) window.navigator.app.exitApp();
+        else if (window.Capacitor?.Plugins?.App?.exitApp) window.Capacitor.Plugins.App.exitApp();
+        else Swal.fire('Bilgi', 'Tarayıcı güvenlik kuralları gereği PC sekmesini kapatamaz. Android/TV APK sürümünde doğrudan kapanacaktır.', 'info');
+      });
+    }
+
+    function adjustVolume(delta) {
+      video.volume = Math.max(0, Math.min(1, video.volume + delta));
+      const pct = Math.round(video.volume * 100);
+      document.getElementById('vol-fill').style.height = pct + '%';
+      document.getElementById('vol-text').textContent = pct;
+      document.getElementById('vol-icon').className = pct === 0 ? 'fa-solid fa-volume-xmark' : pct < 50 ? 'fa-solid fa-volume-low' : 'fa-solid fa-volume-high';
+      const bar = document.getElementById('volume-bar'); bar.style.display = 'flex';
+      clearTimeout(volTimer); volTimer = setTimeout(() => { bar.style.display = 'none'; }, 2400);
+    }
+
+    function toggleRadioMode() {
+      isRadioMode = !isRadioMode; buildCategories(); applyCategory('Tümü');
+      if (filteredChannels.length) playChannel(filteredChannels[0]);
+      showToast(isRadioMode ? 'Radyo Modu' : 'TV Modu');
+    }
+
+    // Kumanda & PC Kısayolları
+    document.addEventListener('keydown', (e) => {
+      const k = e.key, kc = e.keyCode;
+      if (k === 'AudioVolumeUp' || kc === 175 || kc === 24 || k === '+') { adjustVolume(0.05); return; }
+      if (k === 'AudioVolumeDown' || kc === 174 || kc === 25 || k === '-') { adjustVolume(-0.05); return; }
+
+      if (activeView !== 'picker') {
+        if (k === 'm' || k === 'M') { e.preventDefault(); openSettings(); return; }
+        if (k === 'e' || k === 'E') { e.preventDefault(); openEPG(); return; }
+        if (k === 'i' || k === 'I') { e.preventDefault(); showInfobar(true); return; }
+        if (k === 'q' || k === 'Q') { e.preventDefault(); openQuickSettings(); return; }
+        if (k === 'r' || k === 'R') { e.preventDefault(); toggleRadioMode(); return; }
+        if ((k === 'k' || k === 'K') && activeView === 'list') { e.preventDefault(); openCategoryModal(); return; }
+      }
+
+      if (/^[0-9]$/.test(k) && activeView === 'tv') {
+        numBuffer += k;
+        const box = document.getElementById('num-jump'); box.textContent = numBuffer; box.style.display = 'block';
+        clearTimeout(numTimer);
+        numTimer = setTimeout(() => {
+          const target = allChannels.find(c => c.chno === parseInt(numBuffer, 10));
+          if (target) playChannel(target); else showToast(`Kanal ${numBuffer} bulunamadı`);
+          numBuffer = ''; box.style.display = 'none';
+        }, 1400);
+        return;
+      }
+
+      if (activeView === 'settings' && (k === 'ArrowLeft' || k === 'ArrowRight')) {
+        e.preventDefault();
+        settingsPane = k === 'ArrowLeft' ? 'cats' : 'opts';
+        renderSettings(); return;
+      }
+
+      if (k === 'ArrowUp' || k === 'ArrowDown') {
+        e.preventDefault();
+        const dir = k === 'ArrowUp' ? -1 : 1;
+        if (activeView === 'tv') changeChannel(dir);
+        else if (activeView === 'picker') {
+          const len = pickerState.items.length;
+          pickerState.focusIdx = (pickerState.focusIdx + dir + len) % len;
+          renderPicker();
+        } else if (activeView === 'list') { listFocusIdx = (listFocusIdx + dir + filteredChannels.length) % filteredChannels.length; renderChannelList(); }
+        else if (activeView === 'cat') { catFocusIdx = (catFocusIdx + dir + categories.length) % categories.length; renderCategoryList(); }
+        else if (activeView === 'epg') { epgFocusIdx = (epgFocusIdx + dir + filteredChannels.length) % filteredChannels.length; renderEPGList(); }
+        else if (activeView === 'quick') { const len = getQuickItems().length; qsFocusIdx = (qsFocusIdx + dir + len) % len; renderQuickSettings(); }
+        else if (activeView === 'settings') {
+          if (settingsPane === 'cats') { settingsCatIdx = (settingsCatIdx + dir + settingsCategories.length) % settingsCategories.length; settingsOptIdx = 0; }
+          else { const len = settingsCategories[settingsCatIdx].options.length; settingsOptIdx = (settingsOptIdx + dir + len) % len; }
+          renderSettings();
+        }
+        return;
+      }
+
+      if (k === 'Backspace' || k === 'Escape' || kc === 4) {
+        e.preventDefault();
+        const now = Date.now();
+        if (activeView === 'picker') { closePicker(); return; }
+        if (activeView === 'cat') { catModal.classList.remove('open'); activeView = 'list'; return; }
+        if (activeView !== 'tv') { closeAllViews(); return; }
+        if (now - lastBackPress < 1200) { lastBackPress = 0; attemptExit(); return; }
+        lastBackPress = now;
+        if (prevChannel) { playChannel(prevChannel); showToast('Önceki kanala dönüldü (Çıkış için tekrar basın)'); }
+        else showToast('Çıkmak için Geri tuşuna tekrar basın');
+        return;
+      }
+
+      if (k === 'Enter' || kc === 13 || kc === 23) {
+        e.preventDefault(); if (e.repeat) return;
+        okLongTimer = setTimeout(() => { okLongTimer = null; openEPG(); }, 800);
+        return;
+      }
+
+      if (k === settings.keys.menuCode || kc === settings.keys.menuKeyCode || k === 'Menu' || k === 'F10') {
+        e.preventDefault(); if (e.repeat) return;
+        menuLongTimer = setTimeout(() => { menuLongTimer = null; openSettings(); }, 800);
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      const k = e.key, kc = e.keyCode;
+      if (k === 'Enter' || kc === 13 || kc === 23) {
+        if (!okLongTimer) return; clearTimeout(okLongTimer); okLongTimer = null;
+        if (activeView === 'picker') { selectPickerIndex(pickerState.focusIdx); return; }
+        if (activeView === 'list') { playChannel(filteredChannels[listFocusIdx]); closeAllViews(); return; }
+        if (activeView === 'cat') { applyCategory(categories[catFocusIdx]); catModal.classList.remove('open'); activeView = 'list'; return; }
+        if (activeView === 'epg') { playChannel(filteredChannels[epgFocusIdx]); closeAllViews(); return; }
+        if (activeView === 'quick') { triggerQuickItem(getQuickItems()[qsFocusIdx].id); return; }
+        if (activeView === 'settings') {
+          if (settingsPane === 'cats') { settingsPane = 'opts'; renderSettings(); }
+          else triggerOption(settingsCategories[settingsCatIdx].options[settingsOptIdx].id);
+          return;
+        }
+        const now = Date.now();
+        if (now - okLastClick < 380) { clearTimeout(okClickTimer); okLastClick = 0; toggleRadioMode(); }
+        else { okLastClick = now; okClickTimer = setTimeout(openChannelList, 380); }
+      }
+
+      if (k === settings.keys.menuCode || kc === settings.keys.menuKeyCode || k === 'Menu' || k === 'F10') {
+        if (!menuLongTimer) return; clearTimeout(menuLongTimer); menuLongTimer = null;
+        if (activeView === 'tv') openQuickSettings();
+        else if (activeView === 'list') openCategoryModal();
+        else if (activeView === 'epg') showToast('Haftalık Gösterim yakında eklenecek');
+      }
+    });
+
+    document.documentElement.style.setProperty('--glass-opacity', settings.opacity);
+    video.style.objectFit = settings.aspect;
+    loadPlaylist();
+  </script>
+</body>
+</html>

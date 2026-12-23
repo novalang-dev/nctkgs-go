@@ -8,6 +8,7 @@ on:
       - 'version.json'
       - 'capacitor.config.json'
       - 'package.json'
+      - 'logo.png'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -24,7 +25,9 @@ jobs:
         id: ver
         run: |
           VERSION=$(node -p "require('./version.json').version")
+          CODE=$(node -p "require('./version.json').versionCode || 2")
           echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "versionCode=$CODE" >> $GITHUB_OUTPUT
 
       - name: Node.js 20 kur
         uses: actions/setup-node@v4
@@ -53,7 +56,26 @@ jobs:
           if [ ! -d "android" ]; then npx cap add android; fi
           npx cap sync android
 
-      - name: Ozel MainActivity.java olustur (Ses tuslari icin)
+      - name: versionCode ve versionName guncelle
+        run: |
+          sed -i 's/versionCode [0-9]\+/versionCode ${{ steps.ver.outputs.versionCode }}/' android/app/build.gradle
+          sed -i 's/versionName "[^"]*"/versionName "${{ steps.ver.outputs.version }}"/' android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
+      - name: Ozel Ikon ve Splash Screen olustur (Capacitor logosunu kaldir)
+        run: |
+          if [ -f "logo.png" ]; then
+            mkdir -p assets
+            cp logo.png assets/icon.png
+            cp logo.png assets/icon-only.png
+            cp logo.png assets/splash.png
+            cp logo.png assets/splash-dark.png
+            npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0d1117' --iconBackgroundColorDark '#0d1117' --splashBackgroundColor '#0d1117' --splashBackgroundColorDark '#0d1117'
+          else
+            echo "logo.png bulunamadi, varsayilan ikon kullanilacak."
+          fi
+
+      - name: Ozel MainActivity.java olustur (Autoplay, Mixed Content ve Ses Tuslari)
         run: |
           mkdir -p android/app/src/main/java/com/novalang/nctkgsgo
           cat << 'EOF' > android/app/src/main/java/com/novalang/nctkgsgo/MainActivity.java
@@ -61,10 +83,23 @@ jobs:
 
           import android.content.Context;
           import android.media.AudioManager;
+          import android.os.Bundle;
           import android.view.KeyEvent;
+          import android.webkit.WebSettings;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  if (bridge != null && bridge.getWebView() != null) {
+                      WebSettings ws = bridge.getWebView().getSettings();
+                      ws.setMediaPlaybackRequiresUserGesture(false);
+                      ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                      ws.setDomStorageEnabled(true);
+                  }
+              }
+
               @Override
               public boolean dispatchKeyEvent(KeyEvent event) {
                   int keyCode = event.getKeyCode();

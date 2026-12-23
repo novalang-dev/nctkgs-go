@@ -36,6 +36,13 @@
       background: radial-gradient(circle at center, #0e4f96 0%, #061830 70%);
       z-index: 5;
     }
+
+    video::-webkit-media-controls,
+video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+}
+
     #radio-bg.active { display: flex; }
     .radio-disc {
       width: 150px; height: 150px; border-radius: 50%;
@@ -223,7 +230,7 @@
 </head>
 <body>
 
-  <div id="player-container"><video id="video" autoplay playsinline></video></div>
+  <div id="player-container"><video id="video" autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video></div>
 
   <div id="radio-bg">
     <div class="radio-disc"><i class="fa-solid fa-radio"></i></div>

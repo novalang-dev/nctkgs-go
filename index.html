@@ -38,10 +38,10 @@
     }
 
     video::-webkit-media-controls,
-video::-webkit-media-controls-start-playback-button {
-  display: none !important;
-  -webkit-appearance: none;
-}
+    video::-webkit-media-controls-start-playback-button {
+      display: none !important;
+      -webkit-appearance: none;
+    }
 
     #radio-bg.active { display: flex; }
     .radio-disc {
@@ -188,10 +188,55 @@ video::-webkit-media-controls-start-playback-button {
     .overlay-modal.open { display: flex; }
     .modal-header {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.3);
+      margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.3);
     }
     .modal-header h1 { font-size: 28px; letter-spacing: 0.5px; }
     .modal-datetime { font-size: 18px; font-weight: 700; }
+
+    /* Haftalık EPG Gün Sekmeleri & İçerik */
+    .epg-days {
+      display: flex; gap: 8px; overflow-x: auto;
+      padding-bottom: 10px; margin-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.22);
+    }
+    .epg-day-btn {
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .epg-day-btn.active {
+      background: rgba(255,255,255,0.35);
+      border-color: #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .epg-layout {
+      flex: 1; display: flex; gap: 18px; min-height: 0;
+    }
+    .epg-channels-col {
+      width: min(360px, 38%);
+      border-right: 1px solid rgba(255,255,255,0.25);
+      padding-right: 12px;
+    }
+    .epg-progs-col {
+      flex: 1; min-width: 0;
+    }
+    .epg-prog-item {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .epg-prog-item.now {
+      background: rgba(255,255,255,0.26);
+      border-color: #fff;
+    }
 
     .settings-layout { flex: 1; display: flex; gap: 22px; min-height: 0; }
     .settings-cats {
@@ -280,6 +325,7 @@ video::-webkit-media-controls-start-playback-button {
       <span><span class="key-pill">OK ×2 / R</span> Radyo</span>
       <span><span class="key-pill"><i class="fa-solid fa-bars"></i> / Q</span> Hızlı Ayar</span>
       <span><span class="key-pill">I</span> Bilgi</span>
+      <span><span class="key-pill">E</span> EPG</span>
       <span><span class="key-pill">M</span> Ayarlar</span>
     </div>
   </div>
@@ -325,15 +371,20 @@ video::-webkit-media-controls-start-playback-button {
     <div id="picker-list" class="scroll-list"></div>
   </div>
 
-  <!-- EPG Listesi -->
+  <!-- Haftalık EPG Listesi -->
   <div id="epg-modal" class="overlay-modal glass-panel">
     <div class="modal-header">
-      <h1><i class="fa-solid fa-calendar-days"></i> EPG LİSTESİ</h1>
+      <h1><i class="fa-solid fa-calendar-days"></i> HAFTALIK EPG</h1>
       <div id="epg-datetime" class="modal-datetime"></div>
     </div>
-    <div id="epg-list" class="scroll-list"></div>
+    <div id="epg-day-tabs" class="epg-days"></div>
+    <div class="epg-layout">
+      <div id="epg-list" class="scroll-list epg-channels-col"></div>
+      <div id="epg-prog-list" class="scroll-list epg-progs-col"></div>
+    </div>
     <div class="key-hints">
-      <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Gezin</span>
+      <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Kanal</span>
+      <span><span class="key-pill">◀ / ▶</span> Gün Değiştir</span>
       <span><span class="key-pill">OK</span> Kanalı Aç</span>
       <span><span class="key-pill">Geri</span> Kapat</span>
     </div>
@@ -383,7 +434,7 @@ video::-webkit-media-controls-start-playback-button {
     let epgData = {}, epgByName = {};
     let currentChannel = null, prevChannel = null, isRadioMode = false, hls = null;
     let activeView = 'tv'; // 'tv' | 'list' | 'cat' | 'epg' | 'settings' | 'quick' | 'picker'
-    let listFocusIdx = 0, catFocusIdx = 0, epgFocusIdx = 0, qsFocusIdx = 0;
+    let listFocusIdx = 0, catFocusIdx = 0, epgFocusIdx = 0, epgDayOffset = 0, qsFocusIdx = 0;
     let settingsPane = 'cats', settingsCatIdx = 0, settingsOptIdx = 0;
     let pickerState = { returnView: 'tv', items: [], focusIdx: 0, onSelect: null };
     let infobarTimer = null, volTimer = null, numBuffer = '', numTimer = null;
@@ -529,7 +580,7 @@ video::-webkit-media-controls-start-playback-button {
     const normKey = str => (str || '').toLowerCase().replace(/[^a-z0-9ğüşıöç]/gi, '');
 
     async function loadEPG() {
-      const url = DEFAULT_EPG_URL;
+      const url = settings.epgUrl || DEFAULT_EPG_URL;
       epgData = {}; epgByName = {};
       let loadedCount = 0;
 
@@ -581,9 +632,14 @@ video::-webkit-media-controls-start-playback-button {
       }
     }
 
-    function getChannelEPG(ch) {
+    function getChannelEPGList(ch) {
+      if (!ch) return [];
       const id = (ch.tvgId || '').toLowerCase();
-      let list = epgData[id] || epgByName[normKey(ch.name)] || epgByName[normKey(ch.name.replace(/\b(HD|FHD|4K|SD|TR)\b/gi, ''))] || [];
+      return epgData[id] || epgByName[normKey(ch.name)] || epgByName[normKey(ch.name.replace(/\b(HD|FHD|4K|SD|TR)\b/gi, ''))] || [];
+    }
+
+    function getChannelEPG(ch) {
+      const list = getChannelEPGList(ch);
       if (!list.length) return { cur: null, next: null };
       const now = Date.now();
       let curIdx = list.findIndex(p => now >= p.start.getTime() && now <= p.stop.getTime());
@@ -783,28 +839,94 @@ video::-webkit-media-controls-start-playback-button {
       box.querySelector('.focused')?.scrollIntoView({ block: 'nearest' });
     }
 
+    // Haftalık EPG (Aktif Kanaldan Başlar + 7 Günlük Sekmeler)
     function openEPG() {
       closeAllViews(); activeView = 'epg';
       infobar.classList.remove('visible'); epgModal.classList.add('open');
-      epgFocusIdx = 0; renderEPGList();
+      epgDayOffset = 0;
+      epgFocusIdx = Math.max(0, filteredChannels.findIndex(c => currentChannel && c.chno === currentChannel.chno));
+      renderEpgDayTabs();
+      renderEPGList();
+    }
+
+    function renderEpgDayTabs() {
+      const tabsEl = document.getElementById('epg-day-tabs');
+      if (!tabsEl) return;
+      tabsEl.innerHTML = '';
+      const gunAdlari = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+      const bugun = new Date();
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(bugun);
+        d.setDate(bugun.getDate() + i);
+        const label = i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : `${gunAdlari[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}`;
+        const btn = document.createElement('button');
+        btn.className = 'epg-day-btn' + (i === epgDayOffset ? ' active' : '');
+        btn.textContent = label;
+        btn.onclick = () => {
+          epgDayOffset = i;
+          renderEpgDayTabs();
+          renderEpgPrograms(filteredChannels[epgFocusIdx]);
+        };
+        tabsEl.appendChild(btn);
+      }
+      tabsEl.querySelector('.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     }
 
     function renderEPGList() {
-      const box = document.getElementById('epg-list'); box.innerHTML = '';
+      const box = document.getElementById('epg-list');
+      box.innerHTML = '';
       filteredChannels.forEach((ch, i) => {
-        const { cur } = getChannelEPG(ch);
         const el = document.createElement('div');
         el.className = 'list-item' + (i === epgFocusIdx ? ' focused' : '');
         el.innerHTML = `
           <div class="num">${ch.chno}</div>
-          <div class="name">${ch.name}</div>
-          <div style="font-size:14px;opacity:0.9;max-width:48%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            ${cur ? `${cur.title} (${fmtHM(cur.start)}-${fmtHM(cur.stop)})` : 'EPG verisi yok'}
-          </div>`;
-        el.onclick = () => { playChannel(ch); closeAllViews(); };
+          ${ch.logo ? `<img src="${ch.logo}" onerror="this.style.display='none'">` : ''}
+          <div class="name">${ch.name}</div>`;
+        el.onclick = () => {
+          if (epgFocusIdx === i) { playChannel(ch); closeAllViews(); }
+          else { epgFocusIdx = i; renderEPGList(); }
+        };
         box.appendChild(el);
       });
-      box.querySelector('.focused')?.scrollIntoView({ block: 'nearest' });
+      box.querySelector('.focused')?.scrollIntoView({ block: 'center', behavior: 'auto' });
+      renderEpgPrograms(filteredChannels[epgFocusIdx]);
+    }
+
+    function renderEpgPrograms(ch) {
+      const progBox = document.getElementById('epg-prog-list');
+      if (!progBox) return;
+      progBox.innerHTML = '';
+      if (!ch) return;
+
+      const targetDate = new Date();
+      targetDate.setHours(0, 0, 0, 0);
+      targetDate.setDate(targetDate.getDate() + epgDayOffset);
+
+      const nextDate = new Date(targetDate);
+      nextDate.setDate(targetDate.getDate() + 1);
+
+      const now = Date.now();
+      const list = getChannelEPGList(ch)
+        .filter(p => p.start >= targetDate && p.start < nextDate)
+        .sort((a, b) => a.start - b.start);
+
+      if (!list.length) {
+        progBox.innerHTML = `<div style="padding:18px;opacity:0.85;font-size:15px;"><i class="fa-solid fa-circle-info"></i> <b>${ch.name}</b> için bu günde EPG verisi bulunamadı.</div>`;
+        return;
+      }
+
+      list.forEach(p => {
+        const isNow = now >= p.start.getTime() && now <= p.stop.getTime();
+        const item = document.createElement('div');
+        item.className = 'epg-prog-item' + (isNow ? ' now' : '');
+        item.innerHTML = `
+          <div style="font-size:13px;font-weight:800;opacity:0.92;">${fmtHM(p.start)} - ${fmtHM(p.stop)} ${isNow ? '· ŞİMDİ' : ''}</div>
+          <div style="font-size:16px;font-weight:700;margin-top:3px;">${p.title}</div>
+          ${p.desc ? `<div style="font-size:13px;opacity:0.82;margin-top:4px;">${p.desc}</div>` : ''}`;
+        progBox.appendChild(item);
+      });
+      progBox.querySelector('.now')?.scrollIntoView({ block: 'center', behavior: 'auto' });
     }
 
     // Kategorili Ayarlar
@@ -986,17 +1108,17 @@ video::-webkit-media-controls-start-playback-button {
     }
 
     window.onNativeVolumeChange = function (pct) {
-  document.getElementById('vol-fill').style.height = pct + '%';
-  document.getElementById('vol-text').textContent = pct;
-  document.getElementById('vol-icon').className =
-    pct === 0 ? 'fa-solid fa-volume-xmark' :
-    pct < 50 ? 'fa-solid fa-volume-low' :
-    'fa-solid fa-volume-high';
-  const bar = document.getElementById('volume-bar');
-  bar.style.display = 'flex';
-  clearTimeout(volTimer);
-  volTimer = setTimeout(() => { bar.style.display = 'none'; }, 2400);
-};
+      document.getElementById('vol-fill').style.height = pct + '%';
+      document.getElementById('vol-text').textContent = pct;
+      document.getElementById('vol-icon').className =
+        pct === 0 ? 'fa-solid fa-volume-xmark' :
+        pct < 50 ? 'fa-solid fa-volume-low' :
+        'fa-solid fa-volume-high';
+      const bar = document.getElementById('volume-bar');
+      bar.style.display = 'flex';
+      clearTimeout(volTimer);
+      volTimer = setTimeout(() => { bar.style.display = 'none'; }, 2400);
+    };
 
     function toggleRadioMode() {
       isRadioMode = !isRadioMode; buildCategories(); applyCategory('Tümü');
@@ -1035,6 +1157,15 @@ video::-webkit-media-controls-start-playback-button {
         e.preventDefault();
         settingsPane = k === 'ArrowLeft' ? 'cats' : 'opts';
         renderSettings(); return;
+      }
+
+      if (activeView === 'epg' && (k === 'ArrowLeft' || k === 'ArrowRight')) {
+        e.preventDefault();
+        const dir = k === 'ArrowRight' ? 1 : -1;
+        epgDayOffset = (epgDayOffset + dir + 7) % 7;
+        renderEpgDayTabs();
+        renderEpgPrograms(filteredChannels[epgFocusIdx]);
+        return;
       }
 
       if (k === 'ArrowUp' || k === 'ArrowDown') {
@@ -1105,7 +1236,11 @@ video::-webkit-media-controls-start-playback-button {
         if (!menuLongTimer) return; clearTimeout(menuLongTimer); menuLongTimer = null;
         if (activeView === 'tv') openQuickSettings();
         else if (activeView === 'list') openCategoryModal();
-        else if (activeView === 'epg') showToast('Haftalık Gösterim yakında eklenecek');
+        else if (activeView === 'epg') {
+          epgDayOffset = (epgDayOffset + 1) % 7;
+          renderEpgDayTabs();
+          renderEpgPrograms(filteredChannels[epgFocusIdx]);
+        }
       }
     });
 
@@ -1113,7 +1248,7 @@ video::-webkit-media-controls-start-playback-button {
     video.style.objectFit = settings.aspect;
     loadPlaylist();
   </script>
-  
+
   <script src="./ota.js"></script>
 </body>
 </html>

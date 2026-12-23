@@ -1,0 +1,25 @@
+name: EPG Güncelle
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-epg:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: EPG indir
+        run: |
+          curl -L -f "https://www.open-epg.com/files/turkey.xml.gz" -o turkey.xml.gz || \
+          curl -L -f "https://iptv-epg.org/files/epg-tr.xml.gz" -o turkey.xml.gz
+      - name: Repoya kaydet
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add turkey.xml.gz
+          git diff --cached --quiet || (git commit -m "EPG guncellendi" && git push)

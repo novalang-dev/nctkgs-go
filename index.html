@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>NCTKGS GO</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -350,10 +352,7 @@
 
   <script>
     const DEFAULT_M3U_URL = 'https://raw.githubusercontent.com/novalang-dev/NCTKGS/refs/heads/main/nctkgs_list.m3u8';
-    const DEFAULT_EPG_URLS = [
-      'https://www.open-epg.com/files/turkey.xml.gz',
-      'https://iptv-epg.org/files/epg-tr.xml.gz'
-    ];
+    const DEFAULT_EPG_URLS = ['./turkey.xml.gz'];git 
 
     const prefs = JSON.parse(localStorage.getItem('nctkgs_prefs') || '{}');
     const settings = Object.assign({

@@ -37,6 +37,55 @@
       z-index: 5;
     }
 
+    /* Kanal Arama Kutusu & Favori Yıldızı */
+    #ch-search-input {
+      width: 100%;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      outline: none;
+    }
+    #ch-search-input::placeholder { color: rgba(255,255,255,0.75); }
+    #ch-search-input:focus { border-color: #fff; background: rgba(255,255,255,0.26); }
+
+    .fav-star { color: #ffd43b; margin-left: 6px; font-size: 14px; }
+    .lock-icon { color: #ff8787; margin-left: 6px; font-size: 13px; }
+
+    /* Otomatik Yeniden Bağlanma & STB Tuner Hata Ekranı */
+    #reconnect-overlay {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 22px 32px;
+      min-width: min(400px, 85vw);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 45;
+      text-align: center;
+    }
+    #reconnect-overlay.visible { display: flex; }
+    #reconnect-overlay.error-state {
+      background: linear-gradient(135deg, rgba(214, 72, 72, 0.90) 0%, rgba(125, 22, 22, 0.94) 100%);
+      border-color: rgba(255, 200, 200, 0.5);
+    }
+    .err-code-badge {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      padding: 4px 12px;
+      border-radius: 99px;
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.35);
+      font-family: monospace;
+    }
+
     video::-webkit-media-controls,
     video::-webkit-media-controls-start-playback-button {
       display: none !important;
@@ -271,6 +320,24 @@
       padding: 10px 22px; font-size: 15px; font-weight: 700;
       display: none; z-index: 100;
     }
+
+    @media (max-width: 768px) {
+      #infobar { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 12px 14px 10px; }
+      .info-main { flex-direction: column; align-items: flex-start; gap: 10px; }
+      .info-left {
+        width: 100%; border-right: none; border-bottom: 1px solid rgba(255,255,255,0.28);
+        padding-right: 0; padding-bottom: 8px; display: flex; align-items: center; justify-content: space-between;
+      }
+      .info-left .ch-no { font-size: 24px; margin-top: 0; }
+      #clock-box { right: 12px; bottom: 12px; font-size: 16px; padding: 6px 12px; }
+      #channel-drawer { left: 10px; right: 10px; top: 10px; bottom: 10px; width: auto; }
+      .overlay-modal { inset: 10px; padding: 14px; }
+      .epg-layout, .settings-layout { flex-direction: column; }
+      .epg-channels-col, .settings-cats {
+        width: 100%; max-height: 36%; border-right: none;
+        border-bottom: 1px solid rgba(255,255,255,0.25); padding-right: 0; padding-bottom: 8px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -289,6 +356,12 @@
     <i id="vol-icon" class="fa-solid fa-volume-high" style="font-size:22px;"></i>
     <div class="vol-track"><div id="vol-fill" class="vol-fill" style="height:100%;"></div></div>
     <div id="vol-text" style="font-weight:800;font-size:15px;">100</div>
+  </div>
+
+  <div id="reconnect-overlay" class="glass-panel">
+    <i id="reconnect-icon" class="fa-solid fa-rotate fa-spin" style="font-size:30px;"></i>
+    <div id="reconnect-text" style="font-size:17px;font-weight:700;">Yayın koptu, yeniden bağlanılıyor...</div>
+    <div id="reconnect-code" class="err-code-badge" style="display:none;">UNKNOWN_TUNER_ERROR</div>
   </div>
 
   <div id="clock-box" class="glass-panel">14:00:00</div>
@@ -322,9 +395,10 @@
     <div class="key-hints">
       <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Aşağı/Yukarı</span>
       <span><span class="key-pill">OK</span> Liste</span>
+      <span><span class="key-pill">F</span> Favori</span>
+      <span><span class="key-pill">L</span> Kilit</span>
       <span><span class="key-pill">OK ×2 / R</span> Radyo</span>
       <span><span class="key-pill"><i class="fa-solid fa-bars"></i> / Q</span> Hızlı Ayar</span>
-      <span><span class="key-pill">I</span> Bilgi</span>
       <span><span class="key-pill">E</span> EPG</span>
       <span><span class="key-pill">M</span> Ayarlar</span>
     </div>
@@ -345,11 +419,14 @@
       <h2><i class="fa-solid fa-tv"></i> NCTKGS GO</h2>
       <span id="active-cat-label" class="cat-tag" onclick="openCategoryModal()">Tümü</span>
     </div>
+    <input id="ch-search-input" type="text" placeholder="Kanal ara... (PC: / veya tıkla)" autocomplete="off" />
     <div id="channel-list" class="scroll-list"></div>
     <div class="key-hints">
       <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Seç</span>
       <span><span class="key-pill">OK</span> Aç</span>
-      <span><span class="key-pill"><i class="fa-solid fa-bars"></i> / K</span> Kategori Seç</span>
+      <span><span class="key-pill">F</span> Favori</span>
+      <span><span class="key-pill">L</span> Kilit</span>
+      <span><span class="key-pill"><i class="fa-solid fa-bars"></i> / K</span> Kategori</span>
     </div>
   </div>
 
@@ -425,12 +502,15 @@
       autoUpdate: true,
       sleepMinutes: 0,
       lang: 'TR',
+      favorites: [],
+      lockedChannels: [],
+      parentalPin: '0000',
       keys: { menuCode: 'ContextMenu', menuKeyCode: 82 }
     }, prefs);
     const savePrefs = () => localStorage.setItem('nctkgs_prefs', JSON.stringify(settings));
 
     // Durum
-    let allChannels = [], filteredChannels = [], categories = ['Tümü'], activeCategory = 'Tümü';
+    let allChannels = [], filteredChannels = [], categories = ['Tümü', 'Favoriler'], activeCategory = 'Tümü';
     let epgData = {}, epgByName = {};
     let currentChannel = null, prevChannel = null, isRadioMode = false, hls = null;
     let activeView = 'tv'; // 'tv' | 'list' | 'cat' | 'epg' | 'settings' | 'quick' | 'picker'
@@ -438,6 +518,7 @@
     let settingsPane = 'cats', settingsCatIdx = 0, settingsOptIdx = 0;
     let pickerState = { returnView: 'tv', items: [], focusIdx: 0, onSelect: null };
     let infobarTimer = null, volTimer = null, numBuffer = '', numTimer = null;
+    let reconnectTimer = null, reconnectAttempts = 0;
     let okLongTimer = null, okLastClick = 0, okClickTimer = null, menuLongTimer = null, lastBackPress = 0;
 
     const video = document.getElementById('video');
@@ -465,6 +546,94 @@
       const t = document.getElementById('toast');
       t.textContent = msg; t.style.display = 'block';
       clearTimeout(t._t); t._t = setTimeout(() => { t.style.display = 'none'; }, ms);
+    }
+
+    // STB Tarzı Hata / Yeniden Bağlanma Göstergesi
+    function formatTunerError(data) {
+      if (!data) return { code: 'UNKNOWN_TUNER_ERROR', msg: 'Bilinmeyen alıcı hatası (No Signal)' };
+      const detail = data.details || data.type || 'UNKNOWN_TUNER_ERROR';
+      if (detail === 'manifestLoadError') return { code: 'TUNER_ERR_MANIFEST', msg: 'Sinyal alınamadı (Yayın adresi erişilemiyor)' };
+      if (detail === 'manifestLoadTimeOut') return { code: 'TUNER_ERR_TIMEOUT', msg: 'Bağlantı zaman aşımına uğradı' };
+      if (detail === 'levelLoadError' || detail === 'fragLoadError') return { code: 'TUNER_ERR_SIGNAL_LOST', msg: 'Yayın akışı kesildi' };
+      if (detail === 'networkError') return { code: 'TUNER_ERR_NETWORK', msg: 'Ağ veya CORS engeli tespit edildi' };
+      if (detail === 'mediaError') return { code: 'TUNER_ERR_DECODER', msg: 'Görüntü çözücü (codec) hatası' };
+      return { code: String(detail).toUpperCase(), msg: 'Unknown Tuner Error (Yayın açılamıyor)' };
+    }
+
+    function showStatusOverlay(show, msg = '', code = '', isFatalError = false) {
+      const el = document.getElementById('reconnect-overlay');
+      const icon = document.getElementById('reconnect-icon');
+      const text = document.getElementById('reconnect-text');
+      const codeEl = document.getElementById('reconnect-code');
+      if (!el) return;
+
+      el.classList.toggle('visible', show);
+      el.classList.toggle('error-state', isFatalError);
+      if (isFatalError) {
+        icon.className = 'fa-solid fa-triangle-exclamation';
+      } else {
+        icon.className = 'fa-solid fa-rotate fa-spin';
+      }
+      text.textContent = msg;
+      if (code) {
+        codeEl.textContent = code;
+        codeEl.style.display = 'inline-block';
+      } else {
+        codeEl.style.display = 'none';
+      }
+    }
+
+    function scheduleReconnect(ch, errInfo) {
+      clearTimeout(reconnectTimer);
+      const info = errInfo || formatTunerError(null);
+      if (!ch || reconnectAttempts >= 5) {
+        showStatusOverlay(true, info.msg, info.code, true);
+        return;
+      }
+      reconnectAttempts++;
+      showStatusOverlay(true, `${info.msg} (${reconnectAttempts}/5)`, info.code, false);
+      reconnectTimer = setTimeout(() => {
+        if (currentChannel && currentChannel.url === ch.url) playChannel(ch, true);
+      }, 3000);
+    }
+
+    // Favori & Kilit Yardımcıları
+    function toggleFavorite(ch = currentChannel) {
+      if (!ch) return;
+      const idx = settings.favorites.indexOf(ch.chno);
+      if (idx >= 0) {
+        settings.favorites.splice(idx, 1);
+        showToast(`${ch.name} favorilerden çıkarıldı`);
+      } else {
+        settings.favorites.push(ch.chno);
+        showToast(`${ch.name} favorilere eklendi`);
+      }
+      savePrefs();
+      if (activeView === 'list') renderChannelList();
+    }
+
+    async function toggleLock(ch = currentChannel) {
+      if (!ch) return;
+      const idx = settings.lockedChannels.indexOf(ch.chno);
+      if (idx >= 0) {
+        const { value: pin } = await Swal.fire({
+          title: 'Kilit Aç (PIN)',
+          input: 'password',
+          inputPlaceholder: 'Varsayılan: 0000',
+          showCancelButton: true
+        });
+        if (pin !== settings.parentalPin) {
+          if (pin !== undefined) showToast('Hatalı PIN kodu!');
+          return;
+        }
+        settings.lockedChannels.splice(idx, 1);
+        showToast(`${ch.name} kilidi kaldırıldı`);
+      } else {
+        settings.lockedChannels.push(ch.chno);
+        showToast(`${ch.name} kilitlendi`);
+      }
+      savePrefs();
+      if (activeView === 'list') renderChannelList();
     }
 
     // Seçim Kutusu (Picker)
@@ -544,7 +713,7 @@
         showToast(`${allChannels.length} kanal yüklendi`);
         loadEPG();
       } catch {
-        Swal.fire('Hata', 'M3U listesi yüklenemedi.', 'error');
+        showStatusOverlay(true, 'M3U listesi alınamadı', 'PLAYLIST_LOAD_ERROR', true);
       }
     }
 
@@ -554,18 +723,28 @@
     }
 
     function buildCategories() {
-      const s = new Set(['Tümü']);
+      const s = new Set(['Tümü', 'Favoriler']);
       allChannels.filter(c => c.isRadio === isRadioMode).forEach(c => s.add(c.group));
       categories = Array.from(s);
     }
 
-    function applyCategory(cat) {
+    function applyCategory(cat, query = '') {
       activeCategory = cat;
       document.getElementById('active-cat-label').textContent = cat;
-      filteredChannels = allChannels.filter(c => c.isRadio === isRadioMode && (cat === 'Tümü' || c.group === cat));
-      if (!filteredChannels.length) filteredChannels = allChannels.filter(c => c.isRadio === isRadioMode);
+      const q = (query || '').trim().toLowerCase();
+      filteredChannels = allChannels.filter(c => {
+        if (c.isRadio !== isRadioMode) return false;
+        if (cat === 'Favoriler' && !settings.favorites.includes(c.chno)) return false;
+        if (cat !== 'Tümü' && cat !== 'Favoriler' && c.group !== cat) return false;
+        if (q && !c.name.toLowerCase().includes(q) && !String(c.chno).includes(q)) return false;
+        return true;
+      });
       listFocusIdx = 0; renderChannelList();
     }
+
+    document.getElementById('ch-search-input').addEventListener('input', (e) => {
+      applyCategory(activeCategory, e.target.value);
+    });
 
     // XMLTV Tarih Ayrıştırıcı (+0000 / +0300 Saat Dilimi Destekli)
     function parseXmltvDate(s) {
@@ -580,7 +759,7 @@
     const normKey = str => (str || '').toLowerCase().replace(/[^a-z0-9ğüşıöç]/gi, '');
 
     async function loadEPG() {
-      const url = settings.epgUrl || DEFAULT_EPG_URL;
+      const url = (settings.epgUrl && !settings.epgUrl.includes('open-epg.com')) ? settings.epgUrl : DEFAULT_EPG_URL;
       epgData = {}; epgByName = {};
       let loadedCount = 0;
 
@@ -648,8 +827,26 @@
 
     const fmtHM = d => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
-    function playChannel(ch) {
+    async function playChannel(ch, isRetry = false) {
       if (!ch) return;
+      if (!isRetry && settings.lockedChannels.includes(ch.chno)) {
+        const { value: pin } = await Swal.fire({
+          title: `<i class="fa-solid fa-lock"></i> ${ch.name}`,
+          text: 'Bu kanal kilitli. PIN girin:',
+          input: 'password',
+          inputPlaceholder: '4 haneli PIN (0000)',
+          showCancelButton: true
+        });
+        if (pin !== settings.parentalPin) {
+          if (pin !== undefined) showToast('Hatalı PIN kodu!');
+          return;
+        }
+      }
+
+      clearTimeout(reconnectTimer);
+      if (!isRetry) reconnectAttempts = 0;
+      showStatusOverlay(false);
+
       if (currentChannel && currentChannel.url !== ch.url) prevChannel = currentChannel;
       currentChannel = ch;
       if (isRadioMode !== ch.isRadio) { isRadioMode = ch.isRadio; buildCategories(); }
@@ -662,9 +859,20 @@
       if (Hls.isSupported() && ch.url.includes('.m3u8')) {
         hls = new Hls({ enableWorker: true });
         hls.loadSource(ch.url); hls.attachMedia(video);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          reconnectAttempts = 0;
+          showStatusOverlay(false);
+          video.play().catch(() => {});
+        });
+        hls.on(Hls.Events.ERROR, (ev, data) => {
+          if (data && data.fatal) {
+            scheduleReconnect(ch, formatTunerError(data));
+          }
+        });
       } else {
-        video.src = ch.url; video.play().catch(() => {});
+        video.src = ch.url;
+        video.play().catch(() => {});
+        video.onerror = () => scheduleReconnect(ch, { code: 'UNKNOWN_TUNER_ERROR', msg: 'Yayın açılamadı' });
       }
       updateInfobar(ch); showInfobar();
     }
@@ -723,6 +931,7 @@
       epgModal.classList.remove('open');
       settingsModal.classList.remove('open');
       qsModal.classList.remove('open');
+      document.getElementById('ch-search-input').blur();
       showInfobar();
     }
 
@@ -812,9 +1021,14 @@
     function renderChannelList() {
       const box = document.getElementById('channel-list'); box.innerHTML = '';
       filteredChannels.forEach((ch, i) => {
+        const isFav = settings.favorites.includes(ch.chno);
+        const isLock = settings.lockedChannels.includes(ch.chno);
         const el = document.createElement('div');
         el.className = 'list-item' + (i === listFocusIdx ? ' focused' : '');
-        el.innerHTML = `<div class="num">${ch.chno}</div>${ch.logo ? `<img src="${ch.logo}" onerror="this.style.display='none'">` : ''}<div class="name">${ch.name}</div>`;
+        el.innerHTML = `
+          <div class="num">${ch.chno}</div>
+          ${ch.logo ? `<img src="${ch.logo}" onerror="this.style.display='none'">` : ''}
+          <div class="name">${ch.name}${isFav ? '<i class="fa-solid fa-star fav-star"></i>' : ''}${isLock ? '<i class="fa-solid fa-lock lock-icon"></i>' : ''}</div>`;
         el.onclick = () => { playChannel(ch); closeAllViews(); };
         box.appendChild(el);
       });
@@ -833,7 +1047,12 @@
         const el = document.createElement('div');
         el.className = 'list-item' + (i === catFocusIdx ? ' focused' : '');
         el.innerHTML = `<div class="name"><i class="fa-solid fa-folder-open" style="margin-right:10px;"></i>${cat}</div>`;
-        el.onclick = () => { applyCategory(cat); catModal.classList.remove('open'); activeView = 'list'; };
+        el.onclick = () => {
+          document.getElementById('ch-search-input').value = '';
+          applyCategory(cat);
+          catModal.classList.remove('open');
+          activeView = 'list';
+        };
         box.appendChild(el);
       });
       box.querySelector('.focused')?.scrollIntoView({ block: 'nearest' });
@@ -937,7 +1156,8 @@
           { id: 'start', title: 'Açılış Kanalı', desc: 'Uygulama açılışındaki kanal', val: () => settings.startMode === 'last' ? 'Son İzlenen' : '1. Kanal' },
           { id: 'timeout', title: 'İnfobar Süresi', desc: 'Alt bilgi kartı ekranda kalma süresi', val: () => `${settings.infobarTimeout} sn` },
           { id: 'lang', title: 'Dil', desc: 'Arayüz dili', val: () => settings.lang },
-          { id: 'sleep', title: 'Uyku Zamanlayıcısı', desc: 'Belirtilen süre sonunda yayını durdur', val: () => settings.sleepMinutes ? `${settings.sleepMinutes} dk` : 'Kapalı' }
+          { id: 'sleep', title: 'Uyku Zamanlayıcısı', desc: 'Belirtilen süre sonunda yayını durdur', val: () => settings.sleepMinutes ? `${settings.sleepMinutes} dk` : 'Kapalı' },
+          { id: 'pin', title: 'Ebeveyn PIN Kodu', desc: 'Kilitli kanallar için 4 haneli şifre', val: () => 'Değiştir' }
         ]
       },
       {
@@ -1015,6 +1235,13 @@
 
     async function triggerOption(id) {
       if (id === 'pvr_info') return showToast('PVR Ayarları çok yakında eklenecek!');
+      if (id === 'pin') {
+        const { value: oldPin } = await Swal.fire({ title: 'Mevcut PIN', input: 'password', inputPlaceholder: 'Varsayılan: 0000', showCancelButton: true });
+        if (oldPin !== settings.parentalPin) return oldPin !== undefined && showToast('Mevcut PIN hatalı!');
+        const { value: newPin } = await Swal.fire({ title: 'Yeni 4 Haneli PIN', input: 'password', inputPlaceholder: 'Örn: 1234', showCancelButton: true });
+        if (newPin && newPin.length >= 4) { settings.parentalPin = newPin.trim(); savePrefs(); showToast('PIN güncellendi'); }
+        return;
+      }
       if (id === 'start') {
         openPicker('Açılış Kanalı', [
           { label: 'Son İzlenen Kanal', value: 'last', active: settings.startMode === 'last' },
@@ -1129,6 +1356,8 @@
     // Kumanda & PC Kısayolları
     document.addEventListener('keydown', (e) => {
       const k = e.key, kc = e.keyCode;
+      if (document.activeElement?.id === 'ch-search-input' && k !== 'Escape') return;
+
       if (k === 'AudioVolumeUp' || kc === 175 || kc === 24 || k === '+') { adjustVolume(0.05); return; }
       if (k === 'AudioVolumeDown' || kc === 174 || kc === 25 || k === '-') { adjustVolume(-0.05); return; }
 
@@ -1138,7 +1367,22 @@
         if (k === 'i' || k === 'I') { e.preventDefault(); showInfobar(true); return; }
         if (k === 'q' || k === 'Q') { e.preventDefault(); openQuickSettings(); return; }
         if (k === 'r' || k === 'R') { e.preventDefault(); toggleRadioMode(); return; }
+        if (k === 'f' || k === 'F') {
+          e.preventDefault();
+          toggleFavorite(activeView === 'list' ? filteredChannels[listFocusIdx] : currentChannel);
+          return;
+        }
+        if (k === 'l' || k === 'L') {
+          e.preventDefault();
+          toggleLock(activeView === 'list' ? filteredChannels[listFocusIdx] : currentChannel);
+          return;
+        }
         if ((k === 'k' || k === 'K') && activeView === 'list') { e.preventDefault(); openCategoryModal(); return; }
+        if (k === '/' && activeView === 'list') {
+          e.preventDefault();
+          document.getElementById('ch-search-input').focus();
+          return;
+        }
       }
 
       if (/^[0-9]$/.test(k) && activeView === 'tv') {
@@ -1215,11 +1459,19 @@
 
     document.addEventListener('keyup', (e) => {
       const k = e.key, kc = e.keyCode;
+      if (document.activeElement?.id === 'ch-search-input') return;
+
       if (k === 'Enter' || kc === 13 || kc === 23) {
         if (!okLongTimer) return; clearTimeout(okLongTimer); okLongTimer = null;
         if (activeView === 'picker') { selectPickerIndex(pickerState.focusIdx); return; }
         if (activeView === 'list') { playChannel(filteredChannels[listFocusIdx]); closeAllViews(); return; }
-        if (activeView === 'cat') { applyCategory(categories[catFocusIdx]); catModal.classList.remove('open'); activeView = 'list'; return; }
+        if (activeView === 'cat') {
+          document.getElementById('ch-search-input').value = '';
+          applyCategory(categories[catFocusIdx]);
+          catModal.classList.remove('open');
+          activeView = 'list';
+          return;
+        }
         if (activeView === 'epg') { playChannel(filteredChannels[epgFocusIdx]); closeAllViews(); return; }
         if (activeView === 'quick') { triggerQuickItem(getQuickItems()[qsFocusIdx].id); return; }
         if (activeView === 'settings') {

@@ -352,7 +352,9 @@
 
   <script>
     const DEFAULT_M3U_URL = 'https://raw.githubusercontent.com/novalang-dev/NCTKGS/refs/heads/main/nctkgs_list.m3u8';
-    const DEFAULT_EPG_URLS = ['./turkey.xml.gz'];git 
+    const DEFAULT_EPG_URLS = [
+  'https://raw.githubusercontent.com/novalang-dev/nctkgs-go/main/turkey.xml.gz'
+];
 
     const prefs = JSON.parse(localStorage.getItem('nctkgs_prefs') || '{}');
     const settings = Object.assign({

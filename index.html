@@ -352,14 +352,12 @@
 
   <script>
     const DEFAULT_M3U_URL = 'https://raw.githubusercontent.com/novalang-dev/NCTKGS/refs/heads/main/nctkgs_list.m3u8';
-    const DEFAULT_EPG_URLS = [
-  'https://raw.githubusercontent.com/novalang-dev/nctkgs-go/main/turkey.xml.gz'
-];
+    const DEFAULT_EPG_URL = 'https://raw.githubusercontent.com/novalang-dev/nctkgs-go/main/turkey.xml.gz';
 
     const prefs = JSON.parse(localStorage.getItem('nctkgs_prefs') || '{}');
     const settings = Object.assign({
       m3uUrl: DEFAULT_M3U_URL,
-      epgUrl: DEFAULT_EPG_URLS[0],
+      epgUrl: DEFAULT_EPG_URL,
       startMode: 'last',
       lastChNo: 1,
       infobarTimeout: 5,
@@ -375,7 +373,6 @@
 
     // Durum
     let allChannels = [], filteredChannels = [], categories = ['Tümü'], activeCategory = 'Tümü';
-    let epgUrlsFromM3U = [...DEFAULT_EPG_URLS];
     let epgData = {}, epgByName = {};
     let currentChannel = null, prevChannel = null, isRadioMode = false, hls = null;
     let activeView = 'tv'; // 'tv' | 'list' | 'cat' | 'epg' | 'settings' | 'quick' | 'picker'
@@ -450,23 +447,14 @@
       if (activeView === 'settings') renderSettings();
     }
 
-    // M3U Ayrıştırma (x-tvg-url & url-tvg dahil)
+    // M3U Ayrıştırma
     function parseM3U(text) {
       const lines = text.split(/\r?\n/), list = [];
-      const foundEpg = new Set();
       let cur = null;
 
       for (const raw of lines) {
         const line = raw.trim();
-        if (!line) continue;
-
-        if (line.startsWith('#EXTM3U')) {
-          const m1 = line.match(/x-tvg-url="([^"]+)"/i);
-          const m2 = line.match(/url-tvg="([^"]+)"/i);
-          if (m1) m1[1].split(',').forEach(u => u.trim() && foundEpg.add(u.trim()));
-          if (m2) m2[1].split(',').forEach(u => u.trim() && foundEpg.add(u.trim()));
-          continue;
-        }
+        if (!line || line.startsWith('#EXTM3U')) continue;
 
         if (line.startsWith('#EXTINF')) {
           const chno = (line.match(/tvg-chno="([^"]*)"/i) || [])[1];
@@ -479,10 +467,6 @@
         } else if (!line.startsWith('#') && cur) {
           cur.url = line; list.push(cur); cur = null;
         }
-      }
-
-      if (foundEpg.size > 0) {
-        epgUrlsFromM3U = Array.from(foundEpg);
       }
       return list;
     }
@@ -500,7 +484,7 @@
         if (settings.startMode === 'last') startCh = allChannels.find(c => c.chno === settings.lastChNo) || startCh;
         if (startCh) playChannel(startCh);
         showToast(`${allChannels.length} kanal yüklendi`);
-        loadEPG(); // M3U içindeki EPG linkleri okunduktan sonra başlat
+        loadEPG();
       } catch {
         Swal.fire('Hata', 'M3U listesi yüklenemedi.', 'error');
       }
@@ -525,7 +509,7 @@
       listFocusIdx = 0; renderChannelList();
     }
 
-    // DÜZELTİLMİŞ XMLTV Tarih Ayrıştırıcı (+0000 / +0300 Saat Dilimi Destekli)
+    // XMLTV Tarih Ayrıştırıcı (+0000 / +0300 Saat Dilimi Destekli)
     function parseXmltvDate(s) {
       if (!s || s.length < 14) return new Date(0);
       const y = s.slice(0, 4), m = s.slice(4, 6), d = s.slice(6, 8);
@@ -537,69 +521,48 @@
 
     const normKey = str => (str || '').toLowerCase().replace(/[^a-z0-9ğüşıöç]/gi, '');
 
-    async function fetchEpgBuffer(url) {
-      const proxies = [
-        url,
-        'https://corsproxy.io/?' + encodeURIComponent(url),
-        'https://api.allorigins.win/raw?url=' + encodeURIComponent(url)
-      ];
-      for (const target of proxies) {
-        try {
-          const r = await fetch(target);
-          if (r.ok) {
-            const buf = await r.arrayBuffer();
-            if (buf.byteLength > 200) return buf;
-          }
-        } catch {}
-      }
-      return null;
-    }
-
     async function loadEPG() {
-      const urls = Array.from(new Set([settings.epgUrl, ...epgUrlsFromM3U].filter(Boolean)));
+      const url = DEFAULT_EPG_URL;
       epgData = {}; epgByName = {};
       let loadedCount = 0;
 
-      for (const url of urls) {
-        try {
-          const buf = await fetchEpgBuffer(url);
-          if (!buf) continue;
-          const bytes = new Uint8Array(buf);
-          const isGz = url.toLowerCase().endsWith('.gz') || (bytes[0] === 0x1f && bytes[1] === 0x8b);
-          const xmlText = isGz ? pako.ungzip(bytes, { to: 'string' }) : new TextDecoder('utf-8').decode(bytes);
-          const xml = new DOMParser().parseFromString(xmlText, 'text/xml');
+      try {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const buf = await r.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const isGz = url.toLowerCase().endsWith('.gz') || (bytes[0] === 0x1f && bytes[1] === 0x8b);
+        const xmlText = isGz ? pako.ungzip(bytes, { to: 'string' }) : new TextDecoder('utf-8').decode(bytes);
+        const xml = new DOMParser().parseFromString(xmlText, 'text/xml');
 
-          // display-name -> channel id eşleştirmesi
-          const idToName = {};
-          for (const chEl of xml.getElementsByTagName('channel')) {
-            const cid = (chEl.getAttribute('id') || '').toLowerCase();
-            const dn = chEl.getElementsByTagName('display-name')[0]?.textContent || '';
-            if (cid && dn) idToName[cid] = normKey(dn);
-          }
-
-          const progs = xml.getElementsByTagName('programme');
-          for (const p of progs) {
-            const chId = (p.getAttribute('channel') || '').toLowerCase();
-            if (!chId) continue;
-            const entry = {
-              start: parseXmltvDate(p.getAttribute('start')),
-              stop: parseXmltvDate(p.getAttribute('stop')),
-              title: p.getElementsByTagName('title')[0]?.textContent || '',
-              desc: p.getElementsByTagName('desc')[0]?.textContent || ''
-            };
-            if (!epgData[chId]) epgData[chId] = [];
-            epgData[chId].push(entry);
-            const nName = idToName[chId];
-            if (nName) {
-              if (!epgByName[nName]) epgByName[nName] = [];
-              epgByName[nName].push(entry);
-            }
-          }
-          loadedCount += progs.length;
-          if (loadedCount > 0) break; // İlk çalışan kaynaktan veri alındı
-        } catch (e) {
-          console.warn('EPG okuma hatası:', url, e);
+        const idToName = {};
+        for (const chEl of xml.getElementsByTagName('channel')) {
+          const cid = (chEl.getAttribute('id') || '').toLowerCase();
+          const dn = chEl.getElementsByTagName('display-name')[0]?.textContent || '';
+          if (cid && dn) idToName[cid] = normKey(dn);
         }
+
+        const progs = xml.getElementsByTagName('programme');
+        for (const p of progs) {
+          const chId = (p.getAttribute('channel') || '').toLowerCase();
+          if (!chId) continue;
+          const entry = {
+            start: parseXmltvDate(p.getAttribute('start')),
+            stop: parseXmltvDate(p.getAttribute('stop')),
+            title: p.getElementsByTagName('title')[0]?.textContent || '',
+            desc: p.getElementsByTagName('desc')[0]?.textContent || ''
+          };
+          if (!epgData[chId]) epgData[chId] = [];
+          epgData[chId].push(entry);
+          const nName = idToName[chId];
+          if (nName) {
+            if (!epgByName[nName]) epgByName[nName] = [];
+            epgByName[nName].push(entry);
+          }
+        }
+        loadedCount = progs.length;
+      } catch (e) {
+        console.warn('EPG okuma hatası:', url, e);
       }
 
       if (loadedCount > 0) {
@@ -607,7 +570,7 @@
         if (currentChannel) updateInfobar(currentChannel);
         if (activeView === 'epg') renderEPGList();
       } else {
-        showToast('EPG alınamadı (CORS / ağ engeli)', 3000);
+        showToast('EPG alınamadı', 3000);
       }
     }
 

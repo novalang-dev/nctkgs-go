@@ -1,0 +1,121 @@
+name: Build NCTKGS GO APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'version.json'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Surum bilgisini oku
+        id: ver
+        run: |
+          VERSION=$(node -p "require('./version.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Node.js 20 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Paketleri kur
+        run: npm install
+
+      - name: www klasorunu hazirla
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          [ -f ota.js ] && cp ota.js www/ota.js || true
+          [ -f version.json ] && cp version.json www/version.json || true
+          [ -f logo.png ] && cp logo.png www/logo.png || true
+
+      - name: Android platformunu ekle ve senkronla
+        run: |
+          if [ ! -d "android" ]; then npx cap add android; fi
+          npx cap sync android
+
+      - name: Ozel MainActivity.java olustur (Ses tuslari icin)
+        run: |
+          mkdir -p android/app/src/main/java/com/novalang/nctkgsgo
+          cat << 'EOF' > android/app/src/main/java/com/novalang/nctkgsgo/MainActivity.java
+          package com.novalang.nctkgsgo;
+
+          import android.content.Context;
+          import android.media.AudioManager;
+          import android.view.KeyEvent;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public boolean dispatchKeyEvent(KeyEvent event) {
+                  int keyCode = event.getKeyCode();
+                  if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                      if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                          AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                          int direction = (keyCode == KeyEvent.KEYCODE_VOLUME_UP)
+                                  ? AudioManager.ADJUST_RAISE
+                                  : AudioManager.ADJUST_LOWER;
+
+                          am.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, 0);
+
+                          int current = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                          int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                          int pct = Math.round((current * 100f) / max);
+
+                          if (bridge != null && bridge.getWebView() != null) {
+                              bridge.getWebView().post(() ->
+                                  bridge.getWebView().evaluateJavascript(
+                                      "window.onNativeVolumeChange && window.onNativeVolumeChange(" + pct + ");",
+                                      null
+                                  )
+                              );
+                          }
+                          return true;
+                      }
+                  }
+                  return super.dispatchKeyEvent(event);
+              }
+          }
+          EOF
+
+      - name: Debug APK derle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: APK adini duzenle
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk NCTKGS-GO.apk
+
+      - name: Artifact olarak yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: NCTKGS-GO-APK
+          path: NCTKGS-GO.apk
+
+      - name: GitHub Release olarak yayinla
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: NCTKGS GO v${{ steps.ver.outputs.version }}
+          files: NCTKGS-GO.apk
+          generate_release_notes: true

@@ -1,0 +1,13 @@
+{
+    "appId": "com.novalang.nctkgsgo",
+    "appName": "NCTKGS GO",
+    "webDir": "www",
+    "server": {
+      "url": "https://novalang-dev.github.io/nctkgs-go/",
+      "cleartext": true,
+      "allowNavigation": ["*"]
+    },
+    "android": {
+      "allowMixedContent": true
+    }
+  }

@@ -978,6 +978,19 @@
       clearTimeout(volTimer); volTimer = setTimeout(() => { bar.style.display = 'none'; }, 2400);
     }
 
+    window.onNativeVolumeChange = function (pct) {
+  document.getElementById('vol-fill').style.height = pct + '%';
+  document.getElementById('vol-text').textContent = pct;
+  document.getElementById('vol-icon').className =
+    pct === 0 ? 'fa-solid fa-volume-xmark' :
+    pct < 50 ? 'fa-solid fa-volume-low' :
+    'fa-solid fa-volume-high';
+  const bar = document.getElementById('volume-bar');
+  bar.style.display = 'flex';
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => { bar.style.display = 'none'; }, 2400);
+};
+
     function toggleRadioMode() {
       isRadioMode = !isRadioMode; buildCategories(); applyCategory('Tümü');
       if (filteredChannels.length) playChannel(filteredChannels[0]);
@@ -1093,5 +1106,7 @@
     video.style.objectFit = settings.aspect;
     loadPlaylist();
   </script>
+  
+  <script src="./ota.js"></script>
 </body>
 </html>

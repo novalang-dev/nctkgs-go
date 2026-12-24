@@ -12,7 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <style>
     :root {
-      --glass-grad: linear-gradient(135deg, rgba(101, 214, 216, 0.88) 0%, rgba(17, 108, 203, 0.92) 100%);
+      --glass-grad: linear-gradient(135deg, rgba(101, 214, 216, 0.90) 0%, rgba(17, 108, 203, 0.94) 100%);
       --glass-opacity: 0.94;
       --focus-bg: rgba(255, 255, 255, 0.28);
       --focus-border: rgba(255, 255, 255, 0.95);
@@ -27,11 +27,16 @@
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     }
 
-    #player-container { position: fixed; inset: 0; background: #000; }
+    #player-container {
+      position: fixed;
+      top: 0; right: 0; bottom: 0; left: 0;
+      background: #000;
+    }
     video { width: 100%; height: 100%; object-fit: cover; }
 
     #radio-bg {
-      position: fixed; inset: 0;
+      position: fixed;
+      top: 0; right: 0; bottom: 0; left: 0;
       display: none; flex-direction: column; align-items: center; justify-content: center;
       background: radial-gradient(circle at center, #0e4f96 0%, #061830 70%);
       z-index: 5;
@@ -62,7 +67,8 @@
       top: 50%; left: 50%;
       transform: translate(-50%, -50%);
       padding: 22px 32px;
-      min-width: min(400px, 85vw);
+      width: 85%;
+      max-width: 400px;
       display: none;
       flex-direction: column;
       align-items: center;
@@ -72,7 +78,7 @@
     }
     #reconnect-overlay.visible { display: flex; }
     #reconnect-overlay.error-state {
-      background: linear-gradient(135deg, rgba(214, 72, 72, 0.90) 0%, rgba(125, 22, 22, 0.94) 100%);
+      background: linear-gradient(135deg, rgba(214, 72, 72, 0.92) 0%, rgba(125, 22, 22, 0.96) 100%);
       border-color: rgba(255, 200, 200, 0.5);
     }
     .err-code-badge {
@@ -102,32 +108,38 @@
     }
     @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 
+    /* Eski TV Box WebView'lerde donma yapan backdrop-filter kaldırıldı */
     .glass-panel {
       background: var(--glass-grad);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(255,255,255,0.28);
-      border-radius: 22px;
-      box-shadow: 0 12px 35px rgba(0,0,0,0.45);
+      border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
       opacity: var(--glass-opacity);
     }
 
     #clock-box {
-      position: fixed; right: 28px; bottom: 26px;
-      padding: 12px 26px; font-size: 28px; font-weight: 700;
-      letter-spacing: 1px; z-index: 40;
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      width: 130px;
+      text-align: center;
+      padding: 12px 10px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      z-index: 40;
       transition: opacity 0.25s ease;
     }
     #clock-box.hidden { opacity: 0; pointer-events: none; }
 
     #num-jump {
-      position: fixed; top: 30px; right: 32px;
-      padding: 12px 24px; font-size: 36px; font-weight: 800;
+      position: fixed; top: 26px; right: 26px;
+      padding: 12px 24px; font-size: 34px; font-weight: 800;
       display: none; z-index: 80;
     }
 
     #volume-bar {
-      position: fixed; top: 50%; right: 30px; transform: translateY(-50%);
+      position: fixed; top: 50%; right: 26px; transform: translateY(-50%);
       width: 68px; padding: 18px 12px;
       display: none; flex-direction: column; align-items: center; gap: 12px;
       z-index: 85;
@@ -139,22 +151,28 @@
     }
     .vol-fill { width: 100%; background: #fff; border-radius: 99px; transition: height 0.12s ease; }
 
-    /* Sol Alt Modern Infobar */
+    /* Sol Alt Modern Infobar - Sağdaki saate asla binmez */
     #infobar {
-      position: fixed; left: 28px; bottom: 26px; width: min(680px, 70vw);
-      padding: 18px 22px 12px; z-index: 30;
-      transform: translateY(120%); opacity: 0;
-      transition: all 0.25s ease;
+      position: fixed;
+      left: 20px;
+      right: 165px;
+      bottom: 20px;
+      max-width: 720px;
+      padding: 16px 20px 10px;
+      z-index: 30;
+      transform: translateY(130%);
+      opacity: 0;
+      transition: transform 0.2s ease, opacity 0.2s ease;
     }
     #infobar.visible { transform: translateY(0); opacity: var(--glass-opacity); }
-    .info-main { display: flex; gap: 20px; align-items: center; }
+    .info-main { display: flex; gap: 18px; align-items: center; }
     .info-left {
-      width: 145px; text-align: center;
-      border-right: 1px solid rgba(255,255,255,0.35); padding-right: 16px;
+      width: 135px; text-align: center;
+      border-right: 1px solid rgba(255,255,255,0.35); padding-right: 14px;
     }
-    .info-left .ch-name-top { font-size: 16px; font-weight: 700; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .info-left img { max-width: 96px; max-height: 54px; object-fit: contain; margin: 4px auto; display: block; }
-    .info-left .ch-no { font-size: 32px; font-weight: 800; line-height: 1.05; margin-top: 4px; }
+    .info-left .ch-name-top { font-size: 15px; font-weight: 700; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .info-left img { max-width: 90px; max-height: 48px; object-fit: contain; margin: 4px auto; display: block; }
+    .info-left .ch-no { font-size: 30px; font-weight: 800; line-height: 1.05; margin-top: 4px; }
     .badges { display: flex; justify-content: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
     .badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border: 1px solid rgba(255,255,255,0.7); border-radius: 6px; }
     .info-right { flex: 1; min-width: 0; }
@@ -168,41 +186,48 @@
     .prog-desc { font-size: 12px; color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
     .key-hints {
-      display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
       border-top: 1px solid rgba(255,255,255,0.28);
-      margin-top: 12px; padding-top: 8px; font-size: 13px; font-weight: 600;
+      margin-top: 10px; padding-top: 8px; font-size: 12px; font-weight: 600;
     }
-    .key-hints span { display: inline-flex; align-items: center; gap: 6px; }
-    .key-pill { background: rgba(255,255,255,0.22); padding: 2px 7px; border-radius: 6px; font-size: 12px; font-weight: 800; }
+    .key-hints span { display: inline-flex; align-items: center; gap: 5px; }
+    .key-pill { background: rgba(255,255,255,0.22); padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; }
 
     /* Kanal Listesi Paneli */
     #channel-drawer {
-      position: fixed; left: 28px; top: 26px; bottom: 26px; width: min(440px, 46vw);
-      padding: 20px; z-index: 50; display: none; flex-direction: column;
+      position: fixed;
+      left: 20px; top: 20px; bottom: 20px;
+      width: 42%;
+      max-width: 440px;
+      min-width: 280px;
+      padding: 16px;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
     }
     #channel-drawer.open { display: flex; }
     .drawer-header {
       display: flex; justify-content: space-between; align-items: center;
       margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.3);
     }
-    .drawer-header h2 { font-size: 21px; }
+    .drawer-header h2 { font-size: 20px; }
     .cat-tag { background: rgba(255,255,255,0.24); padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; cursor: pointer; }
     .scroll-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
     .scroll-list::-webkit-scrollbar { width: 5px; }
     .scroll-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.45); border-radius: 99px; }
     .list-item {
-      display: flex; align-items: center; gap: 14px;
+      display: flex; align-items: center; gap: 12px;
       padding: 10px 14px; border-radius: 12px; cursor: pointer;
-      border: 1px solid transparent; transition: 0.12s ease;
+      border: 1px solid transparent;
     }
     .list-item.focused { background: var(--focus-bg); border-color: var(--focus-border); }
-    .list-item .num { width: 42px; font-size: 20px; font-weight: 800; text-align: center; }
+    .list-item .num { width: 42px; font-size: 19px; font-weight: 800; text-align: center; }
     .list-item img { width: 38px; height: 28px; object-fit: contain; }
-    .list-item .name { flex: 1; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .list-item .name { flex: 1; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     /* Sağ Köşe Hızlı Ayarlar */
     #quick-settings {
-      position: fixed; right: 28px; top: 26px; width: min(340px, 86vw); max-height: 75vh;
+      position: fixed; right: 20px; top: 20px; width: 330px; max-width: 86%; max-height: 75%;
       padding: 18px 20px; z-index: 65; display: none; flex-direction: column; gap: 10px;
     }
     #quick-settings.open { display: flex; }
@@ -218,8 +243,8 @@
     /* Kategori & Alt Seçenek Seçici (Picker) Modalları */
     .center-modal {
       position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      width: min(460px, 86vw); max-height: 75vh;
-      padding: 22px; z-index: 75; display: none; flex-direction: column;
+      width: 86%; max-width: 460px; max-height: 75%;
+      padding: 20px; z-index: 75; display: none; flex-direction: column;
     }
     .center-modal.open { display: flex; }
     .picker-item {
@@ -229,18 +254,22 @@
     }
     .picker-item.focused { background: var(--focus-bg); border-color: var(--focus-border); }
 
-    /* Tam Genişlikli Modallar (EPG / Ayarlar) */
+    /* Tam Genişlikli Modallar (EPG / Ayarlar) - inset yerine net top/right/bottom/left */
     .overlay-modal {
-      position: fixed; inset: 26px 28px; padding: 24px 28px;
-      z-index: 60; display: none; flex-direction: column;
+      position: fixed;
+      top: 20px; right: 20px; bottom: 20px; left: 20px;
+      padding: 20px 24px;
+      z-index: 60;
+      display: none;
+      flex-direction: column;
     }
     .overlay-modal.open { display: flex; }
     .modal-header {
       display: flex; justify-content: space-between; align-items: center;
       margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.3);
     }
-    .modal-header h1 { font-size: 28px; letter-spacing: 0.5px; }
-    .modal-datetime { font-size: 18px; font-weight: 700; }
+    .modal-header h1 { font-size: 26px; letter-spacing: 0.5px; }
+    .modal-datetime { font-size: 17px; font-weight: 700; }
 
     /* Haftalık EPG Gün Sekmeleri & İçerik */
     .epg-days {
@@ -258,18 +287,16 @@
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
-      transition: all 0.15s ease;
     }
     .epg-day-btn.active {
       background: rgba(255,255,255,0.35);
       border-color: #fff;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
     }
     .epg-layout {
       flex: 1; display: flex; gap: 18px; min-height: 0;
     }
     .epg-channels-col {
-      width: min(360px, 38%);
+      width: 38%; max-width: 360px;
       border-right: 1px solid rgba(255,255,255,0.25);
       padding-right: 12px;
     }
@@ -303,38 +330,38 @@
     .opt-row {
       display: flex; justify-content: space-between; align-items: center;
       background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 14px; padding: 16px 20px; cursor: pointer;
+      border-radius: 14px; padding: 14px 18px; cursor: pointer;
     }
     .opt-row.focused { background: var(--focus-bg); border-color: var(--focus-border); }
-    .opt-row .opt-title { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .opt-row .opt-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
     .opt-row .opt-desc { font-size: 13px; color: var(--muted); margin-top: 3px; }
     .opt-val {
-      font-size: 14px; font-weight: 800; padding: 6px 14px;
+      font-size: 13px; font-weight: 800; padding: 6px 14px;
       background: rgba(255,255,255,0.22); border-radius: 99px; white-space: nowrap;
       display: inline-flex; align-items: center; gap: 8px;
     }
     .soon-badge { font-size: 11px; background: rgba(255,255,255,0.28); padding: 2px 8px; border-radius: 99px; }
 
     #toast {
-      position: fixed; top: 30px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 26px; left: 50%; transform: translateX(-50%);
       padding: 10px 22px; font-size: 15px; font-weight: 700;
       display: none; z-index: 100;
     }
 
     @media (max-width: 768px) {
-      #infobar { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 12px 14px 10px; }
+      #infobar { left: 10px; right: 10px; bottom: 10px; max-width: none; padding: 12px 14px 10px; }
       .info-main { flex-direction: column; align-items: flex-start; gap: 10px; }
       .info-left {
         width: 100%; border-right: none; border-bottom: 1px solid rgba(255,255,255,0.28);
         padding-right: 0; padding-bottom: 8px; display: flex; align-items: center; justify-content: space-between;
       }
       .info-left .ch-no { font-size: 24px; margin-top: 0; }
-      #clock-box { right: 12px; bottom: 12px; font-size: 16px; padding: 6px 12px; }
-      #channel-drawer { left: 10px; right: 10px; top: 10px; bottom: 10px; width: auto; }
-      .overlay-modal { inset: 10px; padding: 14px; }
+      #clock-box { right: 10px; bottom: 10px; width: auto; font-size: 15px; padding: 6px 12px; }
+      #channel-drawer { left: 10px; right: 10px; top: 10px; bottom: 10px; width: auto; max-width: none; min-width: 0; }
+      .overlay-modal { top: 10px; right: 10px; bottom: 10px; left: 10px; padding: 14px; }
       .epg-layout, .settings-layout { flex-direction: column; }
       .epg-channels-col, .settings-cats {
-        width: 100%; max-height: 36%; border-right: none;
+        width: 100%; max-width: none; max-height: 36%; border-right: none;
         border-bottom: 1px solid rgba(255,255,255,0.25); padding-right: 0; padding-bottom: 8px;
       }
     }
@@ -347,7 +374,7 @@
   <div id="radio-bg">
     <div class="radio-disc"><i class="fa-solid fa-radio"></i></div>
     <h1 id="radio-title" style="margin-top:20px;font-size:30px;">Radyo Yayını</h1>
-    <p style="margin-top:8px;opacity:0.8;">TV moduna dönmek için OK ×2 (PC: R)</p>
+    <p style="margin-top:8px;opacity:0.8;">TV moduna dönmek için OK ×2</p>
   </div>
 
   <div id="toast" class="glass-panel"></div>
@@ -389,18 +416,17 @@
           <span id="ib-remain">Canlı</span>
         </div>
         <div id="ib-next" class="prog-next">Sonraki: Yayın akışı yükleniyor...</div>
-        <div id="ib-desc" class="prog-desc">Hızlı ayarlar için ≡ (PC: Q) tuşuna basın.</div>
+        <div id="ib-desc" class="prog-desc">Hızlı ayarlar için ≡ tuşuna basın.</div>
       </div>
     </div>
     <div class="key-hints">
-      <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Aşağı/Yukarı</span>
+      <span><span class="key-pill"><i class="fa-solid fa-caret-up"></i>/<i class="fa-solid fa-caret-down"></i></span> Kanal +/-</span>
       <span><span class="key-pill">OK</span> Liste</span>
-      <span><span class="key-pill">F</span> Favori</span>
-      <span><span class="key-pill">L</span> Kilit</span>
-      <span><span class="key-pill">OK ×2 / R</span> Radyo</span>
-      <span><span class="key-pill"><i class="fa-solid fa-bars"></i> / Q</span> Hızlı Ayar</span>
-      <span><span class="key-pill">E</span> EPG</span>
-      <span><span class="key-pill">M</span> Ayarlar</span>
+      <span><span class="key-pill">OK (Basılı)</span> EPG</span>
+      <span><span class="key-pill">OK ×2</span> Radyo</span>
+      <span><span class="key-pill"><i class="fa-solid fa-bars"></i></span> Hızlı Ayar</span>
+      <span><span class="key-pill"><i class="fa-solid fa-bars"></i> (Basılı)</span> Ayarlar</span>
+      <span><span class="key-pill">Geri</span> Önceki / Çık</span>
     </div>
   </div>
 
@@ -419,14 +445,13 @@
       <h2><i class="fa-solid fa-tv"></i> NCTKGS GO</h2>
       <span id="active-cat-label" class="cat-tag" onclick="openCategoryModal()">Tümü</span>
     </div>
-    <input id="ch-search-input" type="text" placeholder="Kanal ara... (PC: / veya tıkla)" autocomplete="off" />
+    <input id="ch-search-input" type="text" placeholder="Kanal ara..." autocomplete="off" />
     <div id="channel-list" class="scroll-list"></div>
     <div class="key-hints">
-      <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Seç</span>
+      <span><span class="key-pill"><i class="fa-solid fa-caret-up"></i>/<i class="fa-solid fa-caret-down"></i></span> Seç</span>
       <span><span class="key-pill">OK</span> Aç</span>
-      <span><span class="key-pill">F</span> Favori</span>
-      <span><span class="key-pill">L</span> Kilit</span>
-      <span><span class="key-pill"><i class="fa-solid fa-bars"></i> / K</span> Kategori</span>
+      <span><span class="key-pill"><i class="fa-solid fa-bars"></i></span> Kategori</span>
+      <span><span class="key-pill">Geri</span> Kapat</span>
     </div>
   </div>
 
@@ -460,7 +485,7 @@
       <div id="epg-prog-list" class="scroll-list epg-progs-col"></div>
     </div>
     <div class="key-hints">
-      <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Kanal</span>
+      <span><span class="key-pill"><i class="fa-solid fa-caret-up"></i>/<i class="fa-solid fa-caret-down"></i></span> Kanal</span>
       <span><span class="key-pill">◀ / ▶</span> Gün Değiştir</span>
       <span><span class="key-pill">OK</span> Kanalı Aç</span>
       <span><span class="key-pill">Geri</span> Kapat</span>
@@ -478,7 +503,7 @@
       <div id="settings-opts" class="settings-opts"></div>
     </div>
     <div class="key-hints">
-      <span><span class="key-pill"><i class="fa-solid fa-caret-down"></i>/<i class="fa-solid fa-caret-up"></i></span> Gezin</span>
+      <span><span class="key-pill"><i class="fa-solid fa-caret-up"></i>/<i class="fa-solid fa-caret-down"></i></span> Gezin</span>
       <span><span class="key-pill">◀ / ▶</span> Kategori / Seçenek</span>
       <span><span class="key-pill">OK</span> Seçenekleri Aç</span>
       <span><span class="key-pill">Geri</span> Kapat</span>
@@ -489,8 +514,8 @@
     var DEFAULT_M3U_URL = 'https://raw.githubusercontent.com/novalang-dev/NCTKGS/refs/heads/main/nctkgs_list.m3u8';
     var DEFAULT_EPG_URL = 'https://raw.githubusercontent.com/novalang-dev/nctkgs-go/main/turkey.xml.gz';
 
-    var APP_VERSION = '1.0.1';
-    var HTML_VERSION = '1.0.1';
+    var APP_VERSION = '1.0.2';
+    var HTML_VERSION = '1.0.2';
 
     var prefs = JSON.parse(localStorage.getItem('nctkgs_prefs') || '{}');
     var settings = Object.assign({
@@ -516,7 +541,7 @@
     var allChannels = [], filteredChannels = [], categories = ['Tümü', 'Favoriler'], activeCategory = 'Tümü';
     var epgData = {}, epgByName = {};
     var currentChannel = null, prevChannel = null, isRadioMode = false, hls = null;
-    var activeView = 'tv'; // 'tv' | 'list' | 'cat' | 'epg' | 'settings' | 'quick' | 'picker'
+    var activeView = 'tv';
     var listFocusIdx = 0, catFocusIdx = 0, epgFocusIdx = 0, epgDayOffset = 0, qsFocusIdx = 0;
     var settingsPane = 'cats', settingsCatIdx = 0, settingsOptIdx = 0;
     var pickerState = { returnView: 'tv', items: [], focusIdx: 0, onSelect: null };
@@ -534,7 +559,6 @@
     var settingsModal = document.getElementById('settings-modal');
     var qsModal = document.getElementById('quick-settings');
 
-    // Saat & Tarih
     function updateClock() {
       var now = new Date();
       var timeStr = now.toLocaleTimeString('tr-TR', { hour12: false });
@@ -552,7 +576,6 @@
       clearTimeout(t._t); t._t = setTimeout(function() { t.style.display = 'none'; }, ms);
     }
 
-    // STB Tarzı Hata / Yeniden Bağlanma Göstergesi
     function formatTunerError(data) {
       if (!data) return { code: 'UNKNOWN_TUNER_ERROR', msg: 'Bilinmeyen alıcı hatası (No Signal)' };
       var detail = data.details || data.type || 'UNKNOWN_TUNER_ERROR';
@@ -573,11 +596,7 @@
 
       el.classList.toggle('visible', Boolean(show));
       el.classList.toggle('error-state', Boolean(isFatalError));
-      if (isFatalError) {
-        icon.className = 'fa-solid fa-triangle-exclamation';
-      } else {
-        icon.className = 'fa-solid fa-rotate fa-spin';
-      }
+      icon.className = isFatalError ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-rotate fa-spin';
       text.textContent = msg || '';
       if (code) {
         codeEl.textContent = code;
@@ -601,7 +620,6 @@
       }, 3000);
     }
 
-    // Favori & Kilit Yardımcıları
     function toggleFavorite(ch) {
       if (!ch) ch = currentChannel;
       if (!ch) return;
@@ -642,7 +660,6 @@
       if (activeView === 'list') renderChannelList();
     }
 
-    // Seçim Kutusu (Picker)
     function openPicker(title, items, currentValue, onSelect) {
       pickerState.returnView = activeView;
       pickerState.items = items;
@@ -681,15 +698,12 @@
       if (activeView === 'settings') renderSettings();
     }
 
-    // M3U Ayrıştırma
     function parseM3U(text) {
       var lines = text.split(/\r?\n/), list = [];
       var cur = null;
-
       for (var i = 0; i < lines.length; i++) {
         var line = lines[i].trim();
         if (!line || line.indexOf('#EXTM3U') === 0) continue;
-
         if (line.indexOf('#EXTINF') === 0) {
           var chnoM = line.match(/tvg-chno="([^"]*)"/i);
           var logoM = line.match(/tvg-logo="([^"]*)"/i);
@@ -762,7 +776,6 @@
       applyCategory(activeCategory, e.target.value);
     });
 
-    // XMLTV Tarih Ayrıştırıcı (+0000 / +0300 Saat Dilimi Destekli)
     function parseXmltvDate(s) {
       if (!s || s.length < 14) return new Date(0);
       var y = s.slice(0, 4), m = s.slice(4, 6), d = s.slice(6, 8);
@@ -958,7 +971,6 @@
       showInfobar();
     }
 
-    // Sağ Köşe Hızlı Ayarlar (Picker ile Seçmeli)
     function getQuickItems() {
       var levels = (hls && hls.levels) ? hls.levels : [];
       var curLevelText = (!hls || hls.currentLevel === -1) ? 'Otomatik' : ((levels[hls.currentLevel] && levels[hls.currentLevel].height ? levels[hls.currentLevel].height : '?') + 'p');
@@ -1083,7 +1095,6 @@
       if (f) f.scrollIntoView({ block: 'nearest' });
     }
 
-    // Haftalık EPG (Aktif Kanaldan Başlar + 7 Günlük Sekmeler)
     function openEPG() {
       closeAllViews(); activeView = 'epg';
       infobar.classList.remove('visible'); epgModal.classList.add('open');
@@ -1099,7 +1110,6 @@
       tabsEl.innerHTML = '';
       var gunAdlari = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
       var bugun = new Date();
-
       for (var i = 0; i < 7; i++) {
         (function(dayIdx) {
           var d = new Date(bugun);
@@ -1178,7 +1188,6 @@
       if (nowEl) nowEl.scrollIntoView({ block: 'center', behavior: 'auto' });
     }
 
-    // Kategorili Ayarlar
     var settingsCategories = [
       {
         id: 'general', icon: 'fa-sliders', title: 'Genel Ayarlar',
@@ -1406,7 +1415,6 @@
       showToast(isRadioMode ? 'Radyo Modu' : 'TV Modu');
     }
 
-    // Kumanda & PC Kısayolları
     document.addEventListener('keydown', function(e) {
       var k = e.key, kc = e.keyCode;
       if (document.activeElement && document.activeElement.id === 'ch-search-input' && k !== 'Escape') return;
@@ -1468,7 +1476,7 @@
       if (k === 'ArrowUp' || k === 'ArrowDown') {
         e.preventDefault();
         var dir = k === 'ArrowUp' ? -1 : 1;
-        if (activeView === 'tv') changeChannel(dir);
+        if (activeView === 'tv') changeChannel(k === 'ArrowUp' ? 1 : -1);
         else if (activeView === 'picker') {
           var lenP = pickerState.items.length;
           pickerState.focusIdx = (pickerState.focusIdx + dir + lenP) % lenP;

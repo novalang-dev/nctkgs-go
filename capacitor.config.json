@@ -3,7 +3,7 @@
     "appName": "NCTKGS GO",
     "webDir": "www",
     "server": {
-      "url": "https://novalang-dev.github.io/nctkgs-go/",
+      "url": "https://nctkgs-go.onrender.com",
       "cleartext": true,
       "allowNavigation": ["*"]
     },
